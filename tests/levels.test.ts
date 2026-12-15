@@ -56,14 +56,14 @@ describe('what the levels teach', () => {
   });
 
   // Wins can also be missed by a coarse look, so this only guards against clear shortcuts.
-  it.each([
+  it.each<[string, Partial<LevelDef>]>([
     ['3-2', { clouds: [] }],
     ['3-5', { clouds: [] }],
     ['4-4', { cans: [] }],
     ['4-8', { cans: [] }],
-  ] as const)('%s is not won by one burn without its helper', (id, change) => {
+  ])('%s is not won by one burn without its helper', (id, change) => {
     const def = LEVELS.find((l) => l.id === id)!;
-    const level = prepareLevel({ ...def, ...change } as LevelDef);
+    const level = prepareLevel({ ...def, ...change });
     for (let degrees = 0; degrees < 360; degrees += 3) {
       for (let power = 20; power <= def.fuel; power += 10) {
         const a = (degrees * Math.PI) / 180;
