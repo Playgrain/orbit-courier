@@ -51,7 +51,7 @@ All numbers here are untested starting values. Put shared ones in `src/config.ts
 ### Burns and fuel
 
 - A burn is an instant change in velocity. One unit of fuel changes speed by 1 unit per second.
-- Drag length sets the strength: 1 world unit of drag equals 1 fuel, up to 200 per burn. Drags under 8 units cancel.
+- Drag length sets the strength: 1.6 world units of drag equal 1 fuel, up to 200 per burn. Aims under 8 fuel cancel.
 - By default the ship burns in the direction of the drag. Offer a setting for slingshot style, where the player pulls back instead.
 - The burn arrow stops at the fuel that remains. Show the cost as a number beside it and as a marked section of the fuel bar.
 - Each level sets its own fuel, usually 150 to 400. There is no limit on the number of burns unless a level says so.
@@ -65,12 +65,12 @@ All numbers here are untested starting values. Put shared ones in `src/config.ts
 
 | Body | Radius | Strength | Field radius | Notes |
 |---|---|---|---|---|
-| **Moon** | 14 | 120,000 | 80 | Usually orbits a planet |
-| **Small planet** | 28 | 500,000 | 170 | |
-| **Planet** | 45 | 1,400,000 | 270 | Circular orbit speed at distance 100 is about 118 |
-| **Giant** | 75 | 4,000,000 | 450 | |
-| **Star** | 90 | 6,000,000 | 600 | Burns the ship inside its heat ring, 150 from the center |
-| **Black hole** | 30 | 12,000,000 | 650 | Destroys the ship on contact |
+| **Moon** | 14 | 96,000 | 80 | Usually orbits a planet |
+| **Small planet** | 28 | 400,000 | 170 | |
+| **Planet** | 45 | 1,120,000 | 270 | Circular orbit speed at distance 100 is about 106 |
+| **Giant** | 75 | 3,200,000 | 450 | |
+| **Star** | 90 | 4,800,000 | 600 | Burns the ship inside its heat ring, 150 from the center |
+| **Black hole** | 30 | 9,600,000 | 650 | Destroys the ship on contact |
 
 - Bodies move on fixed circular paths given by the level. They are never affected by the ship or by each other.
 - **Design note:** flying past a still planet only bends the path. The ship leaves at the speed it arrived. Only a moving planet can give or take speed. Chapter 1 therefore teaches bending, and Chapter 2 teaches true slingshots.

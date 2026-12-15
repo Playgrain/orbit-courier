@@ -8,10 +8,14 @@ export const TICKS_PER_SECOND = 120; // simulation steps per second
 export const FAST_FORWARD = 3; // times normal speed while held
 
 // --- Burns ---
-export const MAX_BURN = 200; // fuel per burn (1 fuel = 1 u/s of speed = 1 u of drag)
-export const MIN_DRAG = 8; // u, shorter drags cancel
+export const MAX_BURN = 200; // fuel per burn (1 fuel = 1 u/s of speed)
+export const DRAG_PER_FUEL = 1.6; // u of drag for 1 fuel. Higher turns and stretches the arrow more slowly
+export const MIN_AIM = 8; // fuel, weaker aims cancel
 export const BURN_STEP = 0.5; // u/s, burns are rounded to this grid in x and y
 export const FINE_AIM = 0.2; // drag multiplier while Shift is held
+export const KEY_TURN = { tap: 1, hold: 35, fineTap: 0.25, fineHold: 6 }; // degrees per tap, degrees/s while held
+export const KEY_POWER = { tap: 2, hold: 60, fineTap: 0.5, fineHold: 8 }; // fuel per tap, fuel/s while held
+export const KEY_HOLD_DELAY = 0.25; // s before a held arrow key starts to repeat
 export const TOUCH_SLOW_GAIN = 0.4; // drag multiplier for a slowly moving finger
 export const TOUCH_SLOW_SPEED = 0.05; // px per ms, at or below this a finger counts as slow
 export const TOUCH_FAST_SPEED = 0.3; // px per ms, at or above this a finger moves the aim 1:1
@@ -20,10 +24,10 @@ export const TOUCH_FAST_SPEED = 0.3; // px per ms, at or above this a finger mov
 export const FIELD_CORE = 0.7; // fraction of the field radius with the full pull
 export const BODIES = {
   // radius u, strength u^3/s^2, field radius u
-  moon: { radius: 14, strength: 120_000, field: 80 },
-  small: { radius: 28, strength: 500_000, field: 170 },
-  planet: { radius: 45, strength: 1_400_000, field: 270 },
-  giant: { radius: 75, strength: 4_000_000, field: 450 },
+  moon: { radius: 14, strength: 96_000, field: 80 },
+  small: { radius: 28, strength: 400_000, field: 170 },
+  planet: { radius: 45, strength: 1_120_000, field: 270 },
+  giant: { radius: 75, strength: 3_200_000, field: 450 },
 } as const;
 
 // --- Ship and objects ---

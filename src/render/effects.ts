@@ -38,13 +38,13 @@ export class Effects {
   burn(at: Vec, burn: Vec): void {
     const power = Math.hypot(burn.x, burn.y);
     const back = Math.atan2(-burn.y, -burn.x);
-    const count = 6 + Math.round(power / 8);
+    const count = 10 + Math.round(power / 5);
     for (let i = 0; i < count; i++) {
       const angle = back + (Math.random() - 0.5) * 0.9;
-      const speed = (0.3 + Math.random()) * (30 + power * 0.7);
+      const speed = (0.3 + Math.random()) * (45 + power * 1.1);
       this.add('puff', at, angle, speed, 4 + Math.random() * 5 + power / 40, 0.45 + Math.random() * 0.4, i % 3 ? COLORS.cream : COLORS.gold);
     }
-    this.shakeLeft = Math.max(this.shakeLeft, (power / 200) * 0.22);
+    this.shakeLeft = Math.max(this.shakeLeft, 0.08 + (power / 200) * 0.3);
   }
 
   pickup(at: Vec): void {

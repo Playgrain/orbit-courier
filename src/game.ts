@@ -1,8 +1,8 @@
 import type { Sound } from './audio/audio.ts';
-import { FAST_FORWARD, MAX_BURN, STUCK_SECONDS, TICKS_PER_SECOND } from './config.ts';
+import { FAST_FORWARD, KEY_HOLD_DELAY, KEY_POWER, KEY_TURN, MAX_BURN, MIN_AIM, STUCK_SECONDS, TICKS_PER_SECOND } from './config.ts';
 import { Flight } from './flight.ts';
 import { Aim } from './input/aim.ts';
-import type { InputTarget } from './input/input.ts';
+import type { AimKey, InputTarget } from './input/input.ts';
 import { LEVELS } from './levels/index.ts';
 import type { Effects } from './render/effects.ts';
 import type { Renderer } from './render/renderer.ts';
@@ -20,6 +20,8 @@ export class Game implements InputTarget, HudActions {
   private levelIndex = 0;
   private aim: Aim | null = null;
   private aimStep = 0;
+  /** Arrow keys held down, with the seconds each has been held. */
+  private heldKeys = new Map<AimKey, number>();
   private slingshot = false;
   private menuOpen = false;
   private fast = false;
@@ -47,6 +49,7 @@ export class Game implements InputTarget, HudActions {
 
   frame(dt: number): void {
     this.time += dt;
+    this.repeatHeldKeys(dt);
     const { flight } = this;
     if (!flight.frozen) {
       this.ticksDue += dt * TICKS_PER_SECOND * (this.fast ? FAST_FORWARD : 1);
@@ -174,7 +177,11 @@ export class Game implements InputTarget, HudActions {
     this.aimSound();
   }
 
-  keyAim(turn: number, strength: number, fine: boolean): void {
+  aimKey(key: AimKey, down: boolean, fine: boolean): void {
+    if (!down) {
+      this.heldKeys.delete(key);
+      return;
+    }
     if (this.aim?.source === 'pointer') return;
     if (!this.aim) {
       if (!this.flight.startAim()) return;
@@ -187,9 +194,36 @@ export class Game implements InputTarget, HudActions {
       this.aim = new Aim('keyboard', start);
       this.sound.aimStart();
     }
-    this.aim.turn(turn);
-    this.aim.stretch(strength, Math.min(MAX_BURN, Math.max(this.flight.state.fuel, 8)));
     this.aim.fine = fine;
+    this.heldKeys.set(key, 0);
+    this.moveAim(key, fine ? KEY_TURN.fineTap : KEY_TURN.tap, fine ? KEY_POWER.fineTap : KEY_POWER.tap);
+  }
+
+  fineKeys(fine: boolean): void {
+    if (this.aim?.source === 'keyboard') this.aim.fine = fine;
+  }
+
+  private repeatHeldKeys(dt: number): void {
+    if (this.aim?.source !== 'keyboard') {
+      this.heldKeys.clear();
+      return;
+    }
+    const { fine } = this.aim;
+    for (const [key, held] of this.heldKeys) {
+      this.heldKeys.set(key, held + dt);
+      if (held < KEY_HOLD_DELAY) continue;
+      this.moveAim(key, (fine ? KEY_TURN.fineHold : KEY_TURN.hold) * dt, (fine ? KEY_POWER.fineHold : KEY_POWER.hold) * dt);
+    }
+  }
+
+  private moveAim(key: AimKey, degrees: number, power: number): void {
+    if (!this.aim) return;
+    if (key === 'ArrowLeft') this.aim.turn(-degrees);
+    else if (key === 'ArrowRight') this.aim.turn(degrees);
+    else {
+      const most = Math.min(MAX_BURN, Math.max(this.flight.state.fuel, MIN_AIM));
+      this.aim.stretch(key === 'ArrowUp' ? power : -power, most);
+    }
     this.aimSound();
   }
 
@@ -250,6 +284,7 @@ export class Game implements InputTarget, HudActions {
   focusLost(): void {
     this.cancelAim();
     this.fast = false;
+    this.heldKeys.clear();
     if (!this.flight.ended) this.flight.frozen = true;
   }
 

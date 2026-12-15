@@ -1,8 +1,8 @@
-import { FINE_AIM, MIN_DRAG, TOUCH_FAST_SPEED, TOUCH_SLOW_GAIN, TOUCH_SLOW_SPEED } from '../config.ts';
+import { DRAG_PER_FUEL, FINE_AIM, MIN_AIM, TOUCH_FAST_SPEED, TOUCH_SLOW_GAIN, TOUCH_SLOW_SPEED } from '../config.ts';
 import type { Vec } from '../sim/types.ts';
 
 /**
- * The aim vector in world units while a drag or keyboard aim is active. Pointer
+ * The aim vector in fuel while a drag or keyboard aim is active. Pointer
  * movement is added up, so fine aim can slow it down without a jump.
  */
 export class Aim {
@@ -23,13 +23,13 @@ export class Aim {
 
   /** Too short to count as a burn. */
   get cancels(): boolean {
-    return this.length < MIN_DRAG;
+    return this.length < MIN_AIM;
   }
 
   /** A mouse or pen moved by world units. */
   drag(dx: number, dy: number, shift: boolean): void {
     this.fine = shift;
-    const gain = shift ? FINE_AIM : 1;
+    const gain = (shift ? FINE_AIM : 1) / DRAG_PER_FUEL;
     this.x += dx * gain;
     this.y += dy * gain;
   }
@@ -37,7 +37,7 @@ export class Aim {
   /** A finger moved. Slow movement aims more finely. */
   touch(dx: number, dy: number, pxPerMs: number): void {
     const t = Math.max(0, Math.min(1, (pxPerMs - TOUCH_SLOW_SPEED) / (TOUCH_FAST_SPEED - TOUCH_SLOW_SPEED)));
-    const gain = TOUCH_SLOW_GAIN + (1 - TOUCH_SLOW_GAIN) * t;
+    const gain = (TOUCH_SLOW_GAIN + (1 - TOUCH_SLOW_GAIN) * t) / DRAG_PER_FUEL;
     this.fine = true; // always show the large readout, since a finger hides detail
     this.x += dx * gain;
     this.y += dy * gain;
@@ -52,7 +52,7 @@ export class Aim {
 
   stretch(amount: number, max: number): void {
     const length = this.length;
-    const next = Math.max(MIN_DRAG, Math.min(max, length + amount));
+    const next = Math.max(MIN_AIM, Math.min(max, length + amount));
     this.x *= next / length;
     this.y *= next / length;
   }

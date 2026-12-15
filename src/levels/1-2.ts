@@ -14,5 +14,5 @@ export const level: LevelDef = {
   tips: [
     { text: 'Inside the circle, the planet pulls on you. Let it bend your path.', until: 'launch' },
   ],
-  solutions: { delivered: [{ tick: 0, dx: 102.5, dy: -30.5 }] },
+  solutions: { delivered: [{ tick: 0, dx: 94, dy: -27 }] },
 };

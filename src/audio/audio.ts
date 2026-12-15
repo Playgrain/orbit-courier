@@ -75,9 +75,9 @@ export class Sound {
 
   /** `share` is the burn strength from 0 to 1. */
   burn(share: number): void {
-    const length = 0.22 + 0.3 * share;
-    this.hiss(length, 500 + 1500 * share, 0.25 + 0.5 * share);
-    this.tone(150 + 60 * share, 45, length, 0.25 + 0.35 * share, 'sine');
+    const length = 0.28 + 0.36 * share;
+    this.hiss(length, 500 + 1500 * share, 0.4 + 0.6 * share);
+    this.tone(150 + 60 * share, 45, length, 0.5 + 0.45 * share, 'sine');
   }
 
   pickup(): void {

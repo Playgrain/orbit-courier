@@ -1,5 +1,7 @@
 import type { View } from '../render/view.ts';
 
+export type AimKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown';
+
 /** What the player can ask for. The game decides whether it applies. */
 export interface InputTarget {
   /** False while a menu is open, so its buttons keep their normal keys. */
@@ -11,7 +13,8 @@ export interface InputTarget {
   touchMove(dx: number, dy: number, pxPerMs: number): void;
   release(): void;
   cancelAim(): void;
-  keyAim(turn: number, strength: number, fine: boolean): void;
+  aimKey(key: AimKey, down: boolean, fine: boolean): void;
+  fineKeys(fine: boolean): void;
   toggleFreeze(): void;
   rewind(): void;
   restart(): void;
@@ -85,26 +88,20 @@ export function listen(canvas: HTMLCanvasElement, view: View, game: InputTarget)
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     game.anyInput();
+    if (e.key === 'Shift') game.fineKeys(true);
     if (!game.playing) {
       if (e.code === 'Escape' && !e.repeat) game.menu();
       return;
     }
     const onButton = document.activeElement instanceof HTMLButtonElement;
-    const turn = e.shiftKey ? 0.25 : 2; // degrees
-    const strength = e.shiftKey ? 0.5 : 5; // fuel
     let handled = true;
     switch (e.code) {
       case 'ArrowLeft':
-        game.keyAim(-turn, 0, e.shiftKey);
-        break;
       case 'ArrowRight':
-        game.keyAim(turn, 0, e.shiftKey);
-        break;
       case 'ArrowUp':
-        game.keyAim(0, strength, e.shiftKey);
-        break;
       case 'ArrowDown':
-        game.keyAim(0, -strength, e.shiftKey);
+        // The game repeats held keys itself, so the speed is the same on every computer.
+        if (!e.repeat) game.aimKey(e.code, true, e.shiftKey);
         break;
       case 'Enter':
       case 'NumpadEnter':
@@ -146,6 +143,10 @@ export function listen(canvas: HTMLCanvasElement, view: View, game: InputTarget)
   });
   window.addEventListener('keyup', (e) => {
     if (e.code === 'KeyF') game.fastForward(false);
+    if (e.key === 'Shift') game.fineKeys(false);
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+      game.aimKey(e.code, false, e.shiftKey);
+    }
   });
 
   const lost = () => {

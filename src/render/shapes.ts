@@ -232,7 +232,7 @@ export function drawShip(ctx: Ctx, pose: ShipPose): void {
     ctx.fillStyle = COLORS.gold;
     ctx.beginPath();
     ctx.moveTo(-11, -5);
-    ctx.quadraticCurveTo(-14 - 34 * pose.flame, 0, -11, 5);
+    ctx.quadraticCurveTo(-14 - 60 * pose.flame, 0, -11, 5);
     ctx.fill();
   }
   // Fins

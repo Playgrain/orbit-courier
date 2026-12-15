@@ -49,7 +49,7 @@ export class Renderer {
 
   /** Squash and stretch after a burn. */
   burned(burn: Vec): void {
-    this.kick = 0.4 + 0.6 * Math.min(1, Math.hypot(burn.x, burn.y) / 200);
+    this.kick = 0.65 + 0.55 * Math.min(1, Math.hypot(burn.x, burn.y) / 200);
   }
 
   draw(frame: Frame): void {
@@ -132,8 +132,8 @@ export class Renderer {
     }
     const follow = this.shipWasVisible ? 1 - Math.exp(-22 * dt) : 1;
     this.angle += wrap(target - this.angle) * follow;
-    this.kick = Math.max(0, this.kick - dt * 2.4);
-    const bounce = this.effects.reducedMotion ? 0 : Math.sin(this.kick * 9) * this.kick * 0.32;
+    this.kick = Math.max(0, this.kick - dt * 2);
+    const bounce = this.effects.reducedMotion ? 0 : Math.sin(this.kick * 9) * this.kick * 0.5;
     drawShip(this.ctx, { ...ship, angle: this.angle, stretch: 1 + bounce, flame: this.kick });
   }
 
