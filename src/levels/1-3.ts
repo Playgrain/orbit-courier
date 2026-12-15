@@ -19,7 +19,7 @@ export const level: LevelDef = {
     { text: 'Launch toward the parcel first.', until: 'launch' },
     { text: 'Drag again in mid-flight to change course. Time stops while you aim.', until: 'secondBurn' },
   ],
-  thrifty: 160,
+  thrifty: 165,
   // Written by: npm run solve -- 1-3 --write
   solutions: {
     delivered: [

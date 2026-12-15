@@ -25,8 +25,8 @@ export const level: LevelDef = {
   ],
   postcard: { x: 900, y: 340 },
   tips: [],
-  thrifty: 140,
-  // Written by: npm run solve -- 1-8 --write
+  thrifty: 145,
+  // Written by: npm run solve -- 1-8 --burns 3 --tries 600 --seconds 25 --write
   solutions: {
     delivered: [
       { tick: 0, dx: 68, dy: -43 },

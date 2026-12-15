@@ -183,6 +183,29 @@ export function drawPackage(ctx: Ctx, at: Vec, symbol: SymbolName, scale: number
   ctx.restore();
 }
 
+/** A tilted card with a little landscape, so it never looks like a package. */
+export function drawPostcard(ctx: Ctx, at: Vec, bob: number): void {
+  ctx.save();
+  ctx.translate(at.x, at.y + bob);
+  ctx.rotate(-0.2);
+  ctx.fillStyle = COLORS.cream;
+  ctx.fillRect(-19, -14, 38, 28);
+  ctx.fillStyle = '#7CC8FF';
+  ctx.fillRect(-16, -11, 32, 22);
+  ctx.fillStyle = COLORS.gold;
+  circle(ctx, 8, -5, 3.5);
+  ctx.fill();
+  ctx.fillStyle = '#3E8E6A';
+  ctx.beginPath();
+  ctx.moveTo(-16, 11);
+  ctx.lineTo(-6, -5);
+  ctx.lineTo(2, 6);
+  ctx.lineTo(7, 1);
+  ctx.lineTo(16, 11);
+  ctx.fill();
+  ctx.restore();
+}
+
 /** `ready` means the matching package is on board. */
 export function drawMailbox(ctx: Ctx, at: Vec, symbol: SymbolName, radius: number, ready: boolean, done: boolean): void {
   const color = done ? COLORS.mint : SYMBOL_COLORS[symbol];

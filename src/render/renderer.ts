@@ -5,7 +5,7 @@ import { positionAt, type Level } from '../sim/level.ts';
 import { predict, type Prediction } from '../sim/predict.ts';
 import type { Vec } from '../sim/types.ts';
 import type { Effects } from './effects.ts';
-import { circle, drawBody, drawField, drawMailbox, drawPackage, drawShip, drawStation, FONT } from './shapes.ts';
+import { circle, drawBody, drawField, drawMailbox, drawPackage, drawPostcard, drawShip, drawStation, FONT } from './shapes.ts';
 import { View } from './view.ts';
 
 export interface Frame {
@@ -94,6 +94,9 @@ export class Renderer {
       const bob = reduced ? 0 : Math.sin(frame.time * 2.2 + i) * 2.5;
       drawPackage(ctx, blended(path), level.def.packages[i]!.symbol, 1, bob);
     });
+    if (!state.postcard) {
+      drawPostcard(ctx, blended(level.postcard), reduced ? 0 : Math.sin(frame.time * 1.7) * 2.5);
+    }
     for (const body of level.bodies) drawBody(ctx, blended(body.path), body.def);
 
     const ship = flight.frozen
@@ -212,8 +215,8 @@ export class Renderer {
         ctx.moveTo(e.x + 9, e.y - 9);
         ctx.lineTo(e.x - 9, e.y + 9);
         ctx.stroke();
-      } else if (e.type === 'pickup') {
-        ctx.strokeStyle = COLORS.gold;
+      } else if (e.type === 'pickup' || e.type === 'postcard') {
+        ctx.strokeStyle = e.type === 'pickup' ? COLORS.gold : COLORS.cream;
         circle(ctx, e.x, e.y, 8);
         ctx.stroke();
       } else {

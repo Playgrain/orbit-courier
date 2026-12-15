@@ -1,6 +1,9 @@
 import type { Flight } from '../flight.ts';
 import { burnCost } from '../sim/burn.ts';
-import type { LevelDef, Vec } from '../sim/types.ts';
+import { STAMPS } from '../sim/stamps.ts';
+import type { LevelDef, StampName, Vec } from '../sim/types.ts';
+import type { Save } from '../storage.ts';
+import { FlightPicture } from './picture.ts';
 
 const ICONS = {
   play: '<path d="M6 4l14 8-14 8z"/>',
@@ -10,6 +13,24 @@ const ICONS = {
   fast: '<path d="M2 5l10 7-10 7zM12 5l10 7-10 7z"/>',
   menu: '<path d="M3 5h18v3H3zM3 10.500h18v3H3zM3 16h18v3H3z"/>',
 };
+
+const STAMP_ICONS: Record<StampName, string> = {
+  delivered: '<path d="M4 12.500l5.500 5.500L20 7" fill="none" stroke="currentColor" stroke-width="3.500"/>',
+  thrifty: '<path d="M12 3c4 5.500 6 8.500 6 11.500a6 6 0 0 1-12 0C6 11.500 8 8.500 12 3z"/>',
+  scenic: '<path d="M2 19L9 7l5 8 2.500-3L22 19z"/><circle cx="17.500" cy="6.500" r="2.500"/>',
+};
+const STAMP_NAMES: Record<StampName, string> = { delivered: 'Delivered', thrifty: 'Thrifty', scenic: 'Scenic' };
+
+export interface Results {
+  flight: Flight;
+  /** Stamps from this flight, the ones that are new, and all earned so far. */
+  earned: StampName[];
+  fresh: StampName[];
+  all: StampName[];
+  bestFuel: number;
+  hasNext: boolean;
+  still: boolean;
+}
 
 export interface HudActions {
   toggleFreeze(): void;
@@ -21,6 +42,8 @@ export interface HudActions {
   next(): void;
   toggleSlingshot(): void;
   toggleSound(): void;
+  showLevels(): void;
+  eraseProgress(): void;
   tap(): void;
 }
 
@@ -43,13 +66,20 @@ export class Hud {
   private readonly fuelLeft = element('i');
   private readonly fuelCost = element('i', 'cost');
   private readonly fuelNumber = element('output');
+  private readonly fuelTarget = element('b');
   private readonly parcels = element('div', 'parcels');
   private readonly freezeButton: HTMLButtonElement;
   private readonly fastButton: HTMLButtonElement;
   private readonly message = element('div', 'message');
   private readonly menuPanel = element('section', 'panel');
+  private readonly levelsPanel = element('section', 'panel');
+  private readonly levelList = element('div', 'levels');
   private readonly resultsPanel = element('section', 'panel results');
+  private readonly resultsStamps = element('ul', 'stamps');
   private readonly resultsText = element('p');
+  private readonly picture = new FlightPicture();
+  private readonly eraseButton: HTMLButtonElement;
+  private readonly levels: LevelDef[];
   private readonly nextButton: HTMLButtonElement;
   private readonly slingshotButton: HTMLButtonElement;
   private readonly soundButton: HTMLButtonElement;
@@ -59,10 +89,12 @@ export class Hud {
 
   constructor(root: HTMLElement, levels: LevelDef[], actions: HudActions) {
     this.actions = actions;
+    this.levels = levels;
     const top = element('header', 'top');
     const fuel = element('div', 'fuel');
     const bar = element('div', 'bar');
-    bar.append(this.fuelLeft, this.fuelCost);
+    this.fuelTarget.title = 'Finish with this much fuel for the Thrifty stamp';
+    bar.append(this.fuelLeft, this.fuelCost, this.fuelTarget);
     fuel.append(element('span', '', 'Fuel'), bar, this.fuelNumber);
 
     const controls = element('div', 'controls');
@@ -88,36 +120,57 @@ export class Hud {
     this.message.setAttribute('role', 'status');
 
     // Menu
-    const menu = element('div');
-    const list = element('div', 'levels');
-    levels.forEach((l, i) => list.append(this.button(`${l.id}  ${l.name}`, () => actions.openLevel(i))));
+    const menu = element('div', 'scroll');
     this.slingshotButton = this.button('', () => actions.toggleSlingshot());
     this.soundButton = this.button('', () => actions.toggleSound());
+    this.eraseButton = this.button('', () => {
+      // The first press asks, the second one erases.
+      if (this.eraseButton.classList.toggle('danger')) this.eraseButton.textContent = 'Really erase all stamps?';
+      else {
+        actions.eraseProgress();
+        this.eraseButton.textContent = 'Progress erased';
+      }
+    });
     menu.append(
       element('h2', '', 'Paused'),
       this.button('Resume', () => actions.menu(), 'primary'),
-      list,
+      this.button('Levels', () => actions.showLevels()),
       this.slingshotButton,
       this.soundButton,
+      this.eraseButton,
     );
     this.menuPanel.append(menu);
     this.menuPanel.hidden = true;
 
+    // Level select
+    const select = element('div', 'wide scroll');
+    select.append(element('h2', '', 'Chapter 1: First Shift'), this.levelList, this.button('Back', () => actions.menu()));
+    this.levelsPanel.append(select);
+    this.levelsPanel.hidden = true;
+
     // Results
-    const results = element('div');
-    const row = element('div', 'row');
-    row.style.cssText = 'display:flex;gap:10px;justify-content:center';
-    this.nextButton = this.button('Next level', () => actions.next(), 'primary');
-    row.append(this.button('Replay', () => actions.restart()), this.nextButton);
-    results.append(element('h2', '', 'Delivered!'), this.resultsText, row);
+    const results = element('div', 'wide scroll');
+    const columns = element('div', 'columns');
+    const facts = element('div', 'facts');
+    facts.append(this.resultsStamps, this.resultsText);
+    columns.append(this.picture.canvas, facts);
+    const row = element('div', 'buttons');
+    this.nextButton = this.button('Next', () => actions.next(), 'primary');
+    row.append(
+      this.nextButton,
+      this.button('Replay', () => actions.restart()),
+      this.button('Levels', () => actions.showLevels()),
+    );
+    results.append(element('h2', '', 'Delivered!'), columns, row);
     this.resultsPanel.append(results);
     this.resultsPanel.hidden = true;
 
-    root.append(top, this.message, this.resultsPanel, this.menuPanel);
+    root.append(top, this.message, this.resultsPanel, this.menuPanel, this.levelsPanel);
   }
 
   setLevel(def: LevelDef): void {
     this.name.textContent = `${def.id}  ${def.name}`;
+    this.fuelTarget.style.left = `${(100 * def.thrifty) / def.fuel}%`;
   }
 
   update(flight: Flight, burn: Vec | null, fast: boolean): void {
@@ -131,7 +184,8 @@ export class Hud {
     this.fuelNumber.textContent = String(Math.floor(state.fuel - cost));
 
     const left = state.packages.filter((p) => p !== 'delivered').length;
-    this.parcels.textContent = left === 0 ? 'All delivered' : left === 1 ? '1 parcel to deliver' : `${left} parcels to deliver`;
+    const parcels = left === 0 ? 'All delivered' : left === 1 ? '1 parcel to deliver' : `${left} parcels to deliver`;
+    this.parcels.textContent = state.postcard ? `${parcels}, postcard found` : parcels;
     this.fastButton.classList.toggle('on', fast);
     if (this.shownFrozen !== flight.frozen) {
       this.shownFrozen = flight.frozen;
@@ -164,18 +218,72 @@ export class Hud {
     this.slingshotButton.textContent = slingshot ? 'Aim: pull back like a slingshot' : 'Aim: drag toward the burn';
     this.soundButton.textContent = muted ? 'Sound: off' : 'Sound: on';
     const wasOpen = !this.menuPanel.hidden;
-    this.menuPanel.hidden = !open;
-    if (open && !wasOpen) this.menuPanel.querySelector('button')?.focus();
-    if (!open && wasOpen) (document.activeElement as HTMLElement | null)?.blur();
+    this.show(this.menuPanel, open);
+    if (open && !wasOpen) {
+      this.eraseButton.classList.remove('danger');
+      this.eraseButton.textContent = 'Erase progress';
+    }
   }
 
-  showResults(result: { fuel: number; burns: number; seconds: number; hasNext: boolean } | null): void {
-    this.resultsPanel.hidden = !result;
-    if (!result) return;
-    const burns = result.burns === 1 ? '1 burn' : `${result.burns} burns`;
-    this.resultsText.textContent = `${Math.floor(result.fuel)} fuel left, ${burns}, ${result.seconds.toFixed(1)} seconds`;
-    this.nextButton.hidden = !result.hasNext;
-    (result.hasNext ? this.nextButton : this.resultsPanel.querySelector('button'))?.focus({ focusVisible: false } as FocusOptions);
+  showLevels(open: boolean, save: Save, current: string): void {
+    if (open) {
+      this.levelList.replaceChildren(
+        ...this.levels.map((def, i) => {
+          const b = this.button('', () => this.actions.openLevel(i));
+          const earned = save.levels[def.id]?.stamps ?? [];
+          b.append(element('span', '', `${def.id}  ${def.name}`), this.stampRow(earned));
+          const names = earned.map((s) => STAMP_NAMES[s]).join(', ') || 'none';
+          b.setAttribute('aria-label', `${def.id} ${def.name}. Stamps: ${names}`);
+          if (def.id === current) b.classList.add('primary');
+          return b;
+        }),
+      );
+    }
+    this.show(this.levelsPanel, open);
+  }
+
+  showResults(r: Results | null): void {
+    this.show(this.resultsPanel, r !== null);
+    if (!r) {
+      this.picture.stop();
+      return;
+    }
+    const { state, level, burns } = r.flight;
+    this.picture.play(r.flight, r.still);
+    this.resultsStamps.replaceChildren(
+      ...STAMPS.map((s) => {
+        const item = element('li', r.earned.includes(s) ? 'earned' : '');
+        const note =
+          s === 'thrifty' ? `keep ${level.def.thrifty} fuel` : s === 'scenic' ? 'find the postcard' : 'deliver everything';
+        const status = r.fresh.includes(s) ? 'new!' : r.earned.includes(s) || r.all.includes(s) ? 'earned' : note;
+        item.append(this.stamp(s, r.all.includes(s)), element('span', '', `${STAMP_NAMES[s]}: ${status}`));
+        return item;
+      }),
+    );
+    const count = burns.length === 1 ? '1 burn' : `${burns.length} burns`;
+    this.resultsText.textContent = `${Math.floor(state.fuel)} fuel left (best ${Math.floor(r.bestFuel)}), ${count}`;
+    this.nextButton.hidden = !r.hasNext;
+    (r.hasNext ? this.nextButton : this.resultsPanel.querySelector<HTMLElement>('button:not([hidden])'))?.focus();
+  }
+
+  /** Show or hide a panel, moving the keyboard focus along. */
+  private show(panel: HTMLElement, open: boolean): void {
+    if (panel.hidden !== open) return;
+    panel.hidden = !open;
+    if (open) (panel.querySelector<HTMLElement>('button.primary') ?? panel.querySelector<HTMLElement>('button'))?.focus();
+    else (document.activeElement as HTMLElement | null)?.blur();
+  }
+
+  private stampRow(earned: StampName[]): HTMLElement {
+    const row = element('span', 'stamp-row');
+    row.append(...STAMPS.map((s) => this.stamp(s, earned.includes(s))));
+    return row;
+  }
+
+  private stamp(name: StampName, earned: boolean): HTMLElement {
+    const e = element('i', earned ? 'stamp earned' : 'stamp');
+    e.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${STAMP_ICONS[name]}</svg>`;
+    return e;
   }
 
   private button(label: string, onClick: () => void, className = ''): HTMLButtonElement {

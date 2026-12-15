@@ -107,6 +107,14 @@ button.primary {
 .bar i.cost {
   background: repeating-linear-gradient(115deg, var(--danger) 0 5px, var(--cream) 5px 9px);
 }
+.bar b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--mint);
+  box-shadow: 0 0 0 1px var(--space);
+}
 .fuel output {
   min-width: 3ch;
   font-size: 18px;
@@ -181,6 +189,7 @@ button.primary {
   max-height: 100%;
   padding: 24px;
   overflow: auto;
+  touch-action: pan-y;
   border-radius: 16px;
   background: var(--space);
   text-align: center;
@@ -188,14 +197,87 @@ button.primary {
 .panel h2 {
   font-size: 26px;
 }
+.panel > .wide {
+  width: min(680px, calc(100% - 24px));
+}
 .panel .levels {
   display: grid;
-  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
-.results {
-  inset: auto 0 max(20px, env(safe-area-inset-bottom));
-  background: none;
-  pointer-events: none;
+.levels button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+}
+button.danger {
+  background: var(--danger);
+  color: var(--deep);
+}
+
+/* Stamps: a filled shape when earned, a dashed outline when not */
+.stamp-row {
+  display: flex;
+  gap: 4px;
+}
+.stamp {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 32px;
+  border: 2px dashed #8d83c4;
+  border-radius: 4px;
+  color: #8d83c4;
+}
+.stamp.earned {
+  border: 2px solid var(--space);
+  background: var(--mint);
+  color: var(--space);
+}
+.stamp svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.columns {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.picture {
+  width: 300px;
+  flex: 0 1 300px;
+  min-width: 0;
+  border: 8px solid var(--cream);
+  transform: rotate(-2deg);
+}
+.facts {
+  display: grid;
+  gap: 14px;
+  text-align: left;
+}
+.stamps {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.stamps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stamps li.earned {
+  font-weight: 700;
+}
+.buttons {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
 }
 
 #rotate {
@@ -242,5 +324,18 @@ button.primary {
   }
   .message .slip {
     display: none;
+  }
+  .panel > div {
+    gap: 8px;
+    padding: 12px 18px;
+  }
+  .panel h2 {
+    font-size: 20px;
+  }
+  .picture {
+    flex-basis: 240px;
+  }
+  .facts {
+    gap: 6px;
   }
 }

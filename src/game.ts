@@ -8,7 +8,9 @@ import type { Effects } from './render/effects.ts';
 import type { Renderer } from './render/renderer.ts';
 import { burnCost, legalBurn } from './sim/burn.ts';
 import { prepareLevel } from './sim/level.ts';
-import type { SimEvent, Tip, Vec } from './sim/types.ts';
+import { earnedStamps } from './sim/stamps.ts';
+import type { LevelDef, SimEvent, Tip, Vec } from './sim/types.ts';
+import { emptySave, loadSave, recordWin, storeSave, type Save } from './storage.ts';
 import { Hud, type HudActions, type Message } from './ui/hud.ts';
 
 const RESULTS_DELAY = 0.9; // s between the last stamp and the results
@@ -22,8 +24,13 @@ export class Game implements InputTarget, HudActions {
   private aimStep = 0;
   /** Arrow keys held down, with the seconds each has been held. */
   private heldKeys = new Map<AimKey, number>();
-  private slingshot = false;
   private menuOpen = false;
+  private levelsOpen = false;
+  private save: Save = loadSave();
+  /** True while the level editor is open. It takes over the screen. */
+  editing = false;
+  /** An edited level that must not count toward progress. */
+  private trial = false;
   private fast = false;
   private ticksDue = 0;
   private time = 0;
@@ -41,8 +48,10 @@ export class Game implements InputTarget, HudActions {
     this.effects = effects;
     this.sound = sound;
     this.hud = new Hud(root, LEVELS, this);
+    this.sound.setMuted(this.save.settings.muted);
+    const unsolved = LEVELS.findIndex((l) => !this.save.levels[l.id]);
     this.flight = new Flight(prepareLevel(LEVELS[0]!));
-    this.openLevel(0);
+    this.openLevel(Math.max(0, unsolved));
   }
 
   // --- Main loop ---
@@ -65,12 +74,7 @@ export class Game implements InputTarget, HudActions {
       this.wonFor += dt;
       if (this.wonFor >= RESULTS_DELAY) {
         this.resultsShown = true;
-        this.hud.showResults({
-          fuel: flight.state.fuel,
-          burns: flight.state.burns,
-          seconds: (flight.state.tick - flight.burns[0]!.tick) / TICKS_PER_SECOND,
-          hasNext: this.levelIndex + 1 < LEVELS.length,
-        });
+        this.showResults();
       }
     }
 
@@ -89,12 +93,33 @@ export class Game implements InputTarget, HudActions {
     });
   }
 
+  private showResults(): void {
+    const { flight } = this;
+    const { def } = flight.level;
+    const earned = earnedStamps(def, flight.state);
+    const save = this.trial ? emptySave() : this.save;
+    const fresh = recordWin(save, def, flight.state, flight.burns, earned);
+    if (!this.trial) storeSave(save);
+    this.hud.showResults({
+      flight,
+      earned,
+      fresh,
+      all: save.levels[def.id]!.stamps,
+      bestFuel: save.levels[def.id]!.bestFuel,
+      hasNext: !this.trial && this.levelIndex + 1 < LEVELS.length,
+      still: this.effects.reducedMotion,
+    });
+  }
+
   private onEvent(event: SimEvent): void {
     const { flight, effects, sound } = this;
     if (event.type === 'pickup') {
       effects.pickup(event);
       sound.pickup();
       this.finishTips('pickup');
+    } else if (event.type === 'postcard') {
+      effects.pickup(event);
+      sound.postcard();
     } else if (event.type === 'delivery') {
       effects.delivery(event, 'DELIVERED');
       sound.delivery();
@@ -112,7 +137,7 @@ export class Game implements InputTarget, HudActions {
   private message(): Message {
     const { flight } = this;
     const { state, level } = flight;
-    if (state.status === 'won') return null;
+    if (state.status === 'won' || this.editing) return null;
     if (state.status === 'crashed') return { text: 'Mail everywhere. Try that again?', retry: true };
     if (state.status === 'lost') return { text: 'Too far out. Nobody lives there.', retry: true };
     const stuck = state.status === 'flying' && state.fuel < 1;
@@ -131,7 +156,7 @@ export class Game implements InputTarget, HudActions {
   /** The rounded burn the current aim would fire, or null. */
   private aimedBurn(): Vec | null {
     if (!this.aim || this.aim.cancels) return null;
-    const sign = this.slingshot && this.aim.source === 'pointer' ? -1 : 1;
+    const sign = this.save.settings.slingshot && this.aim.source === 'pointer' ? -1 : 1;
     return legalBurn(this.aim.x * sign, this.aim.y * sign, this.flight.state.fuel);
   }
 
@@ -146,7 +171,7 @@ export class Game implements InputTarget, HudActions {
   // --- Input ---
 
   get playing(): boolean {
-    return !this.menuOpen;
+    return !this.menuOpen && !this.levelsOpen && !this.editing;
   }
 
   get aiming(): 'pointer' | 'keyboard' | null {
@@ -290,25 +315,46 @@ export class Game implements InputTarget, HudActions {
 
   // --- Menus ---
 
+  /** Opens the menu, or closes whatever is open. */
   menu(): void {
+    if (this.editing) return;
     this.cancelAim();
     if (!this.flight.ended) this.flight.frozen = true;
-    this.menuOpen = !this.menuOpen;
+    if (this.levelsOpen) this.levelsOpen = false;
+    else this.menuOpen = !this.menuOpen;
+    this.refreshMenu();
+  }
+
+  showLevels(): void {
+    this.menuOpen = false;
+    this.levelsOpen = true;
     this.refreshMenu();
   }
 
   openLevel(index: number): void {
     this.levelIndex = index;
-    const level = prepareLevel(LEVELS[index]!);
-    this.flight = new Flight(level);
+    this.trial = false;
+    this.load(LEVELS[index]!);
+  }
+
+  /** Fly an edited level without touching saved progress. Throws if its data is broken. */
+  openTrial(def: LevelDef): void {
+    const level = prepareLevel(def);
+    this.trial = true;
+    this.load(level.def);
+  }
+
+  private load(def: LevelDef): void {
+    this.flight = new Flight(prepareLevel(def));
     this.aim = null;
     this.tipsDone.clear();
     this.ticksDue = 0;
     this.wonFor = 0;
     this.resultsShown = false;
     this.menuOpen = false;
+    this.levelsOpen = false;
     this.effects.clear();
-    this.hud.setLevel(level.def);
+    this.hud.setLevel(def);
     this.hud.showResults(null);
     this.refreshMenu();
   }
@@ -318,13 +364,21 @@ export class Game implements InputTarget, HudActions {
   }
 
   toggleSlingshot(): void {
-    this.slingshot = !this.slingshot;
+    this.save.settings.slingshot = !this.save.settings.slingshot;
+    storeSave(this.save);
     this.refreshMenu();
   }
 
   toggleSound(): void {
-    this.sound.setMuted(!this.sound.isMuted);
+    this.save.settings.muted = !this.save.settings.muted;
+    this.sound.setMuted(this.save.settings.muted);
+    storeSave(this.save);
     this.refreshMenu();
+  }
+
+  eraseProgress(): void {
+    this.save.levels = {};
+    storeSave(this.save);
   }
 
   tap(): void {
@@ -333,6 +387,8 @@ export class Game implements InputTarget, HudActions {
   }
 
   private refreshMenu(): void {
-    this.hud.showMenu(this.menuOpen, this.slingshot, this.sound.isMuted);
+    const { slingshot, muted } = this.save.settings;
+    this.hud.showMenu(this.menuOpen, slingshot, muted);
+    this.hud.showLevels(this.levelsOpen, this.save, this.flight.level.def.id);
   }
 }

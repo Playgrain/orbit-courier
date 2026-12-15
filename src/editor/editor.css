@@ -1,0 +1,55 @@
+.editor-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: move;
+}
+.editor {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 250px;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 10px;
+  background: #1a123fee;
+  font-size: 13px;
+}
+.editor.left {
+  right: auto;
+  left: 8px;
+}
+.editor label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.editor input,
+.editor select {
+  width: 120px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: #fff3dc;
+  color: #2a1e5c;
+  font: inherit;
+}
+.editor input[type='color'] {
+  height: 26px;
+  padding: 2px;
+}
+.editor button {
+  flex: none;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.editor ul {
+  padding-left: 18px;
+}

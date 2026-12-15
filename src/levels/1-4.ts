@@ -23,7 +23,7 @@ export const level: LevelDef = {
   tips: [
     { text: 'One good curve can pass both mailboxes.', until: 'launch' },
   ],
-  thrifty: 95,
+  thrifty: 100,
   // Written by: npm run solve -- 1-4 --write
   solutions: {
     delivered: [

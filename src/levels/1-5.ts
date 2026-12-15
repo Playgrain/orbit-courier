@@ -21,7 +21,7 @@ export const level: LevelDef = {
   tips: [
     { text: 'Swing around the planet and let it send you back.', until: 'launch' },
   ],
-  thrifty: 60,
+  thrifty: 65,
   // Written by: npm run solve -- 1-5 --write
   solutions: {
     delivered: [

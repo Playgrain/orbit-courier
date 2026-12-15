@@ -70,7 +70,7 @@ const scenic = scenicBest
 console.log(scenic ? `  scenic:     ${show(scenic)}` : '  scenic:     NOT FOUND');
 
 // A little below the best result found.
-const slack = Math.max(6, (def.fuel - thriftiest.fuel) * 0.08);
+const slack = Math.max(5, (def.fuel - thriftiest.fuel) * 0.05);
 const target = Math.max(5, Math.floor((thriftiest.fuel - slack) / 5) * 5);
 console.log(`  suggested thrifty target: ${target}`);
 
@@ -84,7 +84,7 @@ if (args.includes('--write')) {
   writeFileSync(
     file,
     `${text.slice(0, start)}  thrifty: ${target},
-  // Written by: npm run solve -- ${def.id} --write
+  // Written by: npm run solve -- ${args.join(' ')}
   solutions: {
     delivered: ${list(steady.burns)},
     thrifty: ${list(thriftiest.burns)},

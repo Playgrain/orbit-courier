@@ -23,6 +23,11 @@ export interface InputTarget {
   focusLost(): void;
 }
 
+/** Text fields of the level editor keep their keys. */
+function isField(target: EventTarget | null): boolean {
+  return target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement;
+}
+
 export function listen(canvas: HTMLCanvasElement, view: View, game: InputTarget): void {
   let pointer: number | null = null;
   let last = { x: 0, y: 0, time: 0 };
@@ -80,13 +85,23 @@ export function listen(canvas: HTMLCanvasElement, view: View, game: InputTarget)
       endDrag();
     }
   });
-  window.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      // Scrolling inside a menu is fine, zooming never is.
+      const inMenu = e.target instanceof Element && e.target.closest('.scroll');
+      if (!inMenu || e.ctrlKey) e.preventDefault();
+    },
+    { passive: false },
+  );
   for (const name of ['gesturestart', 'dblclick', 'selectstart']) {
-    window.addEventListener(name, (e) => e.preventDefault());
+    window.addEventListener(name, (e) => {
+      if (!isField(e.target)) e.preventDefault();
+    });
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || isField(e.target)) return;
     game.anyInput();
     if (e.key === 'Shift') game.fineKeys(true);
     if (!game.playing) {

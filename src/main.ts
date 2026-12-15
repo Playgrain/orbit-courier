@@ -29,5 +29,8 @@ function loop(now: number): void {
 }
 requestAnimationFrame(loop);
 
-// For automated play tests. Not part of the production build.
-if (import.meta.env.DEV) Object.assign(window, { game });
+if (import.meta.env.DEV) {
+  // Not part of the production build: the level editor, and access for automated play tests.
+  void import('./editor/editor.ts').then((m) => m.startEditor(game, renderer.view));
+  Object.assign(window, { game });
+}

@@ -197,7 +197,7 @@ Each level opens with an order slip containing one or two short, funny lines fro
 - Build a command-line solver that searches for sequences of burns. Use it to find solutions, unintended shortcuts and fair Thrifty targets.
 - Store a working solution for each of the 3 stamps with every level, as a list of ticks and burns. An automated test replays all of them.
 - In Chapters 1 and 2, the stored Delivered solution must still work when each burn is changed by 1 degree or 2% in strength, one at a time. If it does not, make the level more forgiving.
-- Set the Thrifty target a little below the best result found, so it is demanding but does not require perfection.
+- Set the Thrifty target a little below the best result found, so it is demanding but does not require perfection. The solver ignores flights longer than about 20 seconds here, because crawling always costs the least fuel.
 - Check that the idea a level teaches is really needed, or at least clearly the easiest route.
 - A solver cannot judge fun. At each milestone, list the levels you are least sure about so I can play those first.
 

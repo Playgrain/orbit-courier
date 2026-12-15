@@ -85,6 +85,10 @@ export class Sound {
     this.tone(990, 990, 0.16, 0.2, 'triangle', 0.08);
   }
 
+  postcard(): void {
+    [880, 1109, 1319].forEach((f, i) => this.tone(f, f, 0.14, 0.15, 'triangle', i * 0.06));
+  }
+
   delivery(): void {
     this.tone(170, 60, 0.14, 0.7, 'sine');
     this.hiss(0.06, 1200, 0.5);

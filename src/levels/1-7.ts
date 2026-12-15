@@ -28,7 +28,7 @@ export const level: LevelDef = {
     { text: 'Slow down close to the planet to stay in orbit.', until: 'secondBurn' },
   ],
   thrifty: 165,
-  // Written by: npm run solve -- 1-7 --write
+  // Written by: npm run solve -- 1-7 --burns 4 --seconds 30 --write
   solutions: {
     delivered: [
       { tick: 0, dx: 101, dy: -8 },
