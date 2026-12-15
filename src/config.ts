@@ -38,6 +38,8 @@ export const LOST_MARGIN = 200; // u outside the playfield
 export const LOST_SECONDS = 3; // s beyond the margin before the flight fails
 export const STUCK_SECONDS = 10; // s without progress and fuel before suggesting a rewind
 
+export const ASSIST_SHOWN = 8; // u/s a moving planet must add or take before a label shows it
+
 // --- Path prediction ---
 export const PREDICT_SECONDS_CH1 = 4; // s, in Chapter 1
 export const PREDICT_SECONDS = 2.5; // s, in later chapters

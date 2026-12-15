@@ -99,6 +99,13 @@ export class Sound {
     [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, 0.32, 0.2, 'triangle', 0.22 + i * 0.1));
   }
 
+  /** A whoosh that goes up for a gain and down for a loss. */
+  assist(delta: number): void {
+    const share = Math.min(1, Math.abs(delta) / 80);
+    const [from, to] = delta > 0 ? [330, 500 + 400 * share] : [420, 260 - 100 * share];
+    this.tone(from, to, 0.3, 0.12 + 0.12 * share, 'triangle');
+  }
+
   crash(): void {
     this.tone(520, 70, 0.28, 0.4, 'triangle');
     this.hiss(0.35, 900, 0.5);

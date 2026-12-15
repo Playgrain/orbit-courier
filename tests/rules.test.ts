@@ -169,3 +169,27 @@ describe('flight', () => {
     expect(f.attempts).toHaveLength(3);
   });
 });
+
+describe('slingshot label', () => {
+  const pass = (y: number, moving: boolean) => {
+    // A huge circle, so the planet moves almost straight up at about 52 u/s.
+    const at = moving ? { orbit: { center: { x: -9200, y: 450 }, radius: 10000, period: -1200, phase: 0 } } : { x: 800, y: 450 };
+    const f = new Flight(testLevel({ station: { x: 400, y }, bodies: [planet(at)] }));
+    f.fire({ x: 150, y: 0 });
+    const assists = [];
+    for (let i = 0; i < 900; i++) for (const e of f.tick()) if (e.type === 'assist') assists.push(e.delta);
+    return { assists, change: Math.hypot(f.state.vx, f.state.vy) - 150 };
+  };
+
+  it('shows the speed a moving planet gave or took', () => {
+    for (const y of [450, 170]) {
+      const { assists, change } = pass(y, true);
+      expect(assists).toHaveLength(1);
+      expect(assists[0]).toBeCloseTo(change, 0);
+    }
+  });
+
+  it('stays quiet after a still planet', () => {
+    expect(pass(330, false).assists).toEqual([]);
+  });
+});

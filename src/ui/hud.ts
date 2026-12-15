@@ -1,4 +1,5 @@
 import type { Flight } from '../flight.ts';
+import { CHAPTERS, levelsIn, missingFor } from '../levels/chapters.ts';
 import { burnCost } from '../sim/burn.ts';
 import { STAMPS } from '../sim/stamps.ts';
 import type { LevelDef, StampName, Vec } from '../sim/types.ts';
@@ -74,6 +75,12 @@ export class Hud {
   private readonly menuPanel = element('section', 'panel');
   private readonly levelsPanel = element('section', 'panel');
   private readonly levelList = element('div', 'levels');
+  private readonly chapterName = element('h2');
+  private readonly chapterBack: HTMLButtonElement;
+  private readonly chapterNext: HTMLButtonElement;
+  private chapter = 1;
+  private save: Save | null = null;
+  private current = '';
   private readonly resultsPanel = element('section', 'panel results');
   private readonly resultsStamps = element('ul', 'stamps');
   private readonly resultsText = element('p');
@@ -144,7 +151,17 @@ export class Hud {
 
     // Level select
     const select = element('div', 'wide scroll');
-    select.append(element('h2', '', 'Chapter 1: First Shift'), this.levelList, this.button('Back', () => actions.menu()));
+    const pages = element('div', 'pages');
+    const turn = (by: number) => () => {
+      this.chapter += by;
+      this.fillLevels();
+    };
+    this.chapterBack = this.button('\u2039', turn(-1));
+    this.chapterBack.setAttribute('aria-label', 'Previous chapter');
+    this.chapterNext = this.button('\u203a', turn(1));
+    this.chapterNext.setAttribute('aria-label', 'Next chapter');
+    pages.append(this.chapterBack, this.chapterName, this.chapterNext);
+    select.append(pages, this.levelList, this.button('Back', () => actions.menu()));
     this.levelsPanel.append(select);
     this.levelsPanel.hidden = true;
 
@@ -225,21 +242,37 @@ export class Hud {
     }
   }
 
-  showLevels(open: boolean, save: Save, current: string): void {
+  showLevels(open: boolean, save: Save, current: LevelDef): void {
     if (open) {
-      this.levelList.replaceChildren(
-        ...this.levels.map((def, i) => {
-          const b = this.button('', () => this.actions.openLevel(i));
-          const earned = save.levels[def.id]?.stamps ?? [];
-          b.append(element('span', '', `${def.id}  ${def.name}`), this.stampRow(earned));
-          const names = earned.map((s) => STAMP_NAMES[s]).join(', ') || 'none';
-          b.setAttribute('aria-label', `${def.id} ${def.name}. Stamps: ${names}`);
-          if (def.id === current) b.classList.add('primary');
-          return b;
-        }),
-      );
+      if (this.levelsPanel.hidden) this.chapter = current.chapter;
+      this.save = save;
+      this.current = current.id;
+      this.fillLevels();
     }
     this.show(this.levelsPanel, open);
+  }
+
+  /** One page of the level select. */
+  private fillLevels(): void {
+    const { chapter, save } = this;
+    if (!save) return;
+    const missing = missingFor(chapter, save);
+    const last = Math.max(...this.levels.map((l) => l.chapter));
+    this.chapterName.textContent = `Chapter ${chapter}: ${CHAPTERS[chapter - 1]}`;
+    this.chapterBack.disabled = chapter <= 1;
+    this.chapterNext.disabled = chapter >= last;
+    const buttons = levelsIn(chapter).map((def) => {
+      const b = this.button('', () => this.actions.openLevel(this.levels.indexOf(def)));
+      const earned = save.levels[def.id]?.stamps ?? [];
+      b.append(element('span', '', `${def.id}  ${def.name}`), this.stampRow(earned));
+      const names = earned.map((s) => STAMP_NAMES[s]).join(', ') || 'none';
+      b.setAttribute('aria-label', `${def.id} ${def.name}. Stamps: ${names}`);
+      if (def.id === this.current) b.classList.add('primary');
+      b.disabled = missing > 0;
+      return b;
+    });
+    const lock = element('p', 'lock', `Deliver ${missing} more in Chapter ${chapter - 1} to open this chapter.`);
+    this.levelList.replaceChildren(...(missing > 0 ? [lock] : []), ...buttons);
   }
 
   showResults(r: Results | null): void {

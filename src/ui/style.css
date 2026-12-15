@@ -71,6 +71,11 @@ button.primary {
   background: var(--gold);
 }
 
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* Top row */
 .top {
   display: flex;
@@ -204,6 +209,17 @@ button.primary {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+.pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pages button {
+  font-size: 24px;
+}
+.lock {
+  grid-column: 1 / -1;
 }
 .levels button {
   display: flex;

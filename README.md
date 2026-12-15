@@ -2,7 +2,7 @@
 
 You fly the smallest mail rocket in the galaxy. There is never enough fuel, so let gravity do the work.
 
-A physics puzzle for the browser, by Playgrain. In development: Chapter 1, the first 8 of 40 levels, is playable.
+A physics puzzle for the browser, by Playgrain. In development: Chapters 1 and 2, the first 16 of 40 levels, are playable.
 
 ## Controls
 

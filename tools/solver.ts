@@ -20,6 +20,8 @@ export interface SearchOptions {
   beam: number;
   /** Longer flights are ignored, or crawling would always be the cheapest answer. */
   maxTicks: number;
+  /** Latest launch tried. Waiting at the dock only matters when something moves. */
+  wait: number;
 }
 
 interface Node {
@@ -45,12 +47,19 @@ export function makeRandom(seed: number): () => number {
 /** Beam search, one burn per round. Returns the wins found, by number of burns. */
 export function search(level: Level, options: SearchOptions): Win[][] {
   const wins: Win[][] = [];
-  let nodes: Node[] = [{ state: initialState(level), burns: [] }];
+  let nodes: Node[] = [];
+  const docked = initialState(level);
+  const lastLaunch = moves(level) ? options.wait : 0;
+  while (docked.tick <= lastLaunch) {
+    if (docked.tick % 30 === 0) nodes.push({ state: cloneState(docked), burns: [] });
+    step(level, docked);
+  }
+  const launches = nodes.length;
   for (let round = 0; round < options.maxBurns; round++) {
     const found: Win[] = [];
     const next = new Map<string, Node>();
     for (const node of nodes) {
-      for (const burn of candidates(level, node.state, round === 0, options.postcard)) coast(level, node, burn, options, found, next);
+      for (const burn of candidates(level, node.state, round === 0 ? launches : 0, options.postcard)) coast(level, node, burn, options, found, next);
     }
     wins.push(found);
     nodes = select(level, [...next.values()], options);
@@ -58,10 +67,12 @@ export function search(level: Level, options: SearchOptions): Win[][] {
   return wins;
 }
 
-function candidates(level: Level, state: SimState, launch: boolean, postcard: boolean): Vec[] {
+function candidates(level: Level, state: SimState, launches: number, postcard: boolean): Vec[] {
+  const launch = launches > 0;
   const burns: Vec[] = [];
-  const turn = launch ? 2 : 15;
-  const powers = launch ? range(20, MAX_BURN, 10) : [15, 30, 50, 80, 120, 160, 200];
+  // Many launch times share the work of one, so each gets a coarser look.
+  const turn = launch ? (launches > 1 ? 4 : 2) : 15;
+  const powers = launch ? range(20, MAX_BURN, launches > 1 ? 15 : 10) : [15, 30, 50, 80, 120, 160, 200];
   for (let a = 0; a < 360; a += turn) for (const p of powers) if (p <= state.fuel) burns.push(polar(a, p));
   // Fly straight at everything still needed, at a few speeds.
   if (!launch) {
@@ -92,7 +103,7 @@ function coast(level: Level, node: Node, burn: Vec, options: SearchOptions, wins
   const state = cloneState(node.state);
   const burns = [...node.burns, { tick: state.tick, dx: burn.x, dy: burn.y }];
   applyBurn(level, state, burn);
-  const end = Math.min(options.maxTicks, state.tick + FLIGHT_TICKS);
+  const end = Math.min(burns[0]!.tick + options.maxTicks, state.tick + FLIGHT_TICKS);
   let progress = progressOf(state, options.postcard);
   while (state.status === 'flying' && state.tick < end) {
     step(level, state);
@@ -153,12 +164,18 @@ function select(level: Level, nodes: Node[], options: SearchOptions): Node[] {
 
 // --- Improving a win ---
 
-/** The same burn, off by some degrees and a factor in strength. */
-export function changedBurn(burn: Burn, degrees: number, strength: number): Burn {
+/** Whether anything in the level moves. */
+export function moves(level: Level): boolean {
+  const paths = [level.station, level.postcard, ...level.packages, ...level.mailboxes, ...level.bodies.map((b) => b.path)];
+  return paths.some((p) => !p.still);
+}
+
+/** The same burn, off by some degrees, a factor in strength and some ticks. */
+export function changedBurn(burn: Burn, degrees: number, strength: number, ticks = 0): Burn {
   const angle = Math.atan2(burn.dy, burn.dx) + (degrees * Math.PI) / 180;
   const power = Math.hypot(burn.dx, burn.dy) * strength;
   const legal = legalBurn(Math.cos(angle) * power, Math.sin(angle) * power, Infinity);
-  return { tick: burn.tick, dx: legal?.x ?? 0, dy: legal?.y ?? 0 };
+  return { tick: Math.max(0, burn.tick + ticks), dx: legal?.x ?? 0, dy: legal?.y ?? 0 };
 }
 
 export function tryFlight(level: Level, burns: Burn[], postcard = false): Win | null {
@@ -182,24 +199,27 @@ function reached(level: Level, burns: Burn[]): number {
 }
 
 /** The errors a Chapter 1 or 2 solution must survive, and larger ones as a bonus. */
-const MUST: [number, number][] = [[1, 1], [-1, 1], [0, 1.02], [0, 0.98]];
-const BONUS: [number, number][] = [[2, 1], [-2, 1], [0, 1.04], [0, 0.96], [3, 1], [-3, 1], [0, 1.07], [0, 0.93]];
+type Fault = [degrees: number, strength: number, ticks: number];
+export const MUST: Fault[] = [[1, 1, 0], [-1, 1, 0], [0, 1.02, 0], [0, 0.98, 0]];
+/** With moving planets, a burn may also come a little early or late. */
+export const MUST_MOVING: Fault[] = [...MUST, [0, 1, 8], [0, 1, -8]];
+const BONUS: Fault[] = [[2, 1, 0], [-2, 1, 0], [0, 1.04, 0], [0, 0.96, 0], [3, 1, 0], [-3, 1, 0], [0, 1.07, 0], [0, 0.93, 0]];
 
 /** 0 to 1. At 0.8 or more, every required error is survived. */
 export function forgiveness(level: Level, burns: Burn[]): number {
   const all = level.def.packages.length * 2;
-  const share = (errors: [number, number][]) => {
+  const share = (errors: Fault[]) => {
     let ok = 0;
     burns.forEach((burn, i) => {
-      for (const [degrees, strength] of errors) {
-        const flight = burns.with(i, changedBurn(burn, degrees, strength));
+      for (const [degrees, strength, ticks] of errors) {
+        const flight = burns.with(i, changedBurn(burn, degrees, strength, ticks));
         if (tryFlight(level, flight)) ok += 1;
         else ok += 0.5 * (reached(level, flight) / (all + 1)); // a hint of the way uphill for improve()
       }
     });
     return ok / (errors.length * burns.length);
   };
-  const must = share(MUST);
+  const must = share(moves(level) ? MUST_MOVING : MUST);
   return must < 1 ? must * 0.79 : 0.8 + 0.2 * share(BONUS);
 }
 
@@ -208,17 +228,18 @@ export function improve(level: Level, start: Win, postcard: boolean, score: (w: 
   const random = makeRandom(12345);
   let best = start;
   let bestScore = score(start);
+  const canWait = moves(level);
   for (let i = 0; i < tries; i++) {
     const size = 0.15 + 12 * (1 - i / tries) * random();
     const burns = best.burns.map((b, n) => {
       if (random() < 0.4) return b;
       const legal = legalBurn(b.dx + (random() - 0.5) * size * 2, b.dy + (random() - 0.5) * size * 2, MAX_BURN);
-      const tick = n === 0 ? b.tick : Math.round(b.tick + (random() - 0.5) * size * 10);
+      const tick = n === 0 && !canWait ? b.tick : Math.max(0, Math.round(b.tick + (random() - 0.5) * size * 10));
       return legal ? { tick, dx: legal.x, dy: legal.y } : b;
     });
     if (burns.some((b, n) => burnCost(b) < MIN_AIM || (n > 0 && b.tick <= burns[n - 1]!.tick))) continue;
     const win = tryFlight(level, burns, postcard);
-    if (!win || win.ticks > maxTicks) continue;
+    if (!win || win.ticks - burns[0]!.tick > maxTicks) continue;
     const s = score(win);
     if (s > bestScore) {
       best = win;
@@ -232,4 +253,48 @@ function range(from: number, to: number, by: number): number[] {
   const list: number[] = [];
   for (let n = from; n <= to; n += by) list.push(n);
   return list;
+}
+
+// --- Postcards ---
+
+/** Where a flight goes, every few ticks. */
+export function route(level: Level, burns: Burn[]): Vec[] {
+  const state = initialState(level);
+  const points: Vec[] = [];
+  let next = 0;
+  while ((state.status === 'docked' || state.status === 'flying') && state.tick < (burns.at(-1)?.tick ?? 0) + 120 * 30) {
+    for (; burns[next]?.tick === state.tick; next++) applyBurn(level, state, { x: burns[next]!.dx, y: burns[next]!.dy });
+    step(level, state);
+    if (state.status === 'flying' && state.tick % 6 === 0) points.push({ x: state.x, y: state.y });
+  }
+  return points;
+}
+
+/**
+ * Good places for a postcard: passed by a few winning flights, but well away
+ * from the easy solution. `fits` rejects places that touch other things.
+ */
+export function postcardSpots(level: Level, wins: Win[], easy: Burn[], fits: (at: Vec) => boolean): { at: Vec; wins: Win[] }[] {
+  const size = 20;
+  const easyRoute = route(level, easy);
+  const cells = new Map<string, { at: Vec; wins: Win[] }>();
+  for (const win of wins.filter((_, i) => i % Math.ceil(wins.length / 1500) === 0)) {
+    const seen = new Set<string>();
+    for (const p of route(level, win.burns)) {
+      const at = { x: Math.round(p.x / size) * size, y: Math.round(p.y / size) * size };
+      const key = `${at.x},${at.y}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const cell = cells.get(key) ?? { at, wins: [] };
+      cells.set(key, cell);
+      cell.wins.push(win);
+    }
+  }
+  const rated = [...cells.values()].flatMap((cell) => {
+    const away = Math.min(...easyRoute.map((p) => Math.hypot(p.x - cell.at.x, p.y - cell.at.y)));
+    if (away < 60 || !fits(cell.at)) return [];
+    // Far from the easy route is good, and so is more than one lucky way to get there.
+    return [{ ...cell, score: Math.min(away, 160) + 12 * Math.min(cell.wins.length, 6) }];
+  });
+  return rated.sort((a, b) => b.score - a.score);
 }

@@ -21,16 +21,20 @@ interface Stamp extends Vec {
   age: number;
 }
 
+const LABEL_LIFE = 1.6; // s
+
 /** Short-lived decoration. Nothing here can influence the simulation. */
 export class Effects {
   reducedMotion = false;
   private particles: Particle[] = [];
   private stamps: Stamp[] = [];
+  private labels: Stamp[] = [];
   private shakeLeft = 0;
 
   clear(): void {
     this.particles = [];
     this.stamps = [];
+    this.labels = [];
     this.shakeLeft = 0;
   }
 
@@ -55,6 +59,12 @@ export class Effects {
     this.stamps.push({ x: at.x, y: at.y - 58, text, age: 0 });
     for (let i = 0; i < 16; i++) this.add('spark', at, (i / 16) * Math.PI * 2, 150, 4, 0.55, COLORS.mint);
     this.shakeLeft = Math.max(this.shakeLeft, 0.12);
+  }
+
+  /** "+42" after a slingshot. */
+  speedChange(at: Vec, delta: number): void {
+    const text = `${delta > 0 ? '+' : '\u2212'}${Math.round(Math.abs(delta))}`;
+    this.labels.push({ x: at.x, y: at.y - 26, text, age: 0 });
   }
 
   crash(at: Vec, velocity: Vec): void {
@@ -84,6 +94,8 @@ export class Effects {
     this.particles = this.particles.filter((p) => p.age < p.life);
     for (const s of this.stamps) s.age += dt;
     this.stamps = this.stamps.filter((s) => s.age < 1.8);
+    for (const l of this.labels) l.age += dt;
+    this.labels = this.labels.filter((l) => l.age < LABEL_LIFE);
   }
 
   shake(): Vec {
@@ -122,6 +134,19 @@ export class Effects {
       ctx.strokeRect(-width / 2, -15, width, 30);
       ctx.fillText(s.text, 0, 1);
       ctx.restore();
+    }
+    for (const l of this.labels) {
+      const rise = this.reducedMotion ? 0 : l.age * 22;
+      ctx.globalAlpha = Math.min(1, (LABEL_LIFE - l.age) * 2.5);
+      ctx.font = `800 26px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 6;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = COLORS.space;
+      ctx.strokeText(l.text, l.x, l.y - rise);
+      ctx.fillStyle = l.text.startsWith('+') ? COLORS.mint : COLORS.cream;
+      ctx.fillText(l.text, l.x, l.y - rise);
     }
     ctx.globalAlpha = 1;
   }

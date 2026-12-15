@@ -6,7 +6,7 @@ import { prepareLevel } from '../src/sim/level.ts';
 import { replay } from '../src/sim/replay.ts';
 import { earnedStamps, STAMPS } from '../src/sim/stamps.ts';
 import { MIN_AIM } from '../src/config.ts';
-import { changedBurn, tryFlight } from '../tools/solver.ts';
+import { changedBurn, moves, MUST, MUST_MOVING, tryFlight } from '../tools/solver.ts';
 
 const MAX_TICKS = 120 * 60;
 
@@ -29,12 +29,12 @@ describe.each(LEVELS)('$id $name', (def) => {
   });
 
   if (def.chapter <= 2) {
-    it('is still delivered when a burn is off by 1 degree or 2%', () => {
+    it('is still delivered when a burn is off by 1 degree, 2% or a moment', () => {
       const burns = def.solutions.delivered;
       burns.forEach((burn, i) => {
-        for (const [degrees, strength] of [[1, 1], [-1, 1], [0, 1.02], [0, 0.98]] as const) {
-          const flight = burns.with(i, changedBurn(burn, degrees, strength));
-          expect(tryFlight(level, flight), `burn ${i}, ${degrees} deg, x${strength}`).not.toBeNull();
+        for (const [degrees, strength, ticks] of moves(level) ? MUST_MOVING : MUST) {
+          const flight = burns.with(i, changedBurn(burn, degrees, strength, ticks));
+          expect(tryFlight(level, flight), `burn ${i}, ${degrees} deg, x${strength}, ${ticks} ticks`).not.toBeNull();
         }
       });
     });
@@ -42,6 +42,18 @@ describe.each(LEVELS)('$id $name', (def) => {
 });
 
 describe('what the levels teach', () => {
+  // The dock sits in the gravity of a large still body. Burning everything at
+  // once is the best way out, and without the moving planet it is not enough.
+  it.each([['2-3', 'lift'], ['2-5', 'moon'], ['2-7', 'one'], ['2-7', 'two']])('%s cannot be left without "%s"', (id, helper) => {
+    const def = LEVELS.find((l) => l.id === id)!;
+    const level = prepareLevel({ ...def, bodies: def.bodies.filter((b) => b.id !== helper) });
+    for (let degrees = 0; degrees < 360; degrees += 2) {
+      const a = (degrees * Math.PI) / 180;
+      const burn = legalBurn(Math.cos(a) * def.fuel, Math.sin(a) * def.fuel, def.fuel)!;
+      expect(tryFlight(level, [{ tick: 0, dx: burn.x, dy: burn.y }])).toBeNull();
+    }
+  });
+
   // Levels about a second burn must not be winnable with one.
   it.each(['1-3', '1-7', '1-8'])('%s needs more than one burn', (id) => {
     const level = prepareLevel(LEVELS.find((l) => l.id === id)!);

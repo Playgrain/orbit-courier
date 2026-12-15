@@ -3,10 +3,12 @@ import { FAST_FORWARD, KEY_HOLD_DELAY, KEY_POWER, KEY_TURN, MAX_BURN, MIN_AIM, S
 import { Flight } from './flight.ts';
 import { Aim } from './input/aim.ts';
 import type { AimKey, InputTarget } from './input/input.ts';
+import { missingFor, nextUnsolved } from './levels/chapters.ts';
 import { LEVELS } from './levels/index.ts';
 import type { Effects } from './render/effects.ts';
 import type { Renderer } from './render/renderer.ts';
 import { burnCost, legalBurn } from './sim/burn.ts';
+import type { Assist } from './sim/assist.ts';
 import { prepareLevel } from './sim/level.ts';
 import { earnedStamps } from './sim/stamps.ts';
 import type { LevelDef, SimEvent, Tip, Vec } from './sim/types.ts';
@@ -49,9 +51,8 @@ export class Game implements InputTarget, HudActions {
     this.sound = sound;
     this.hud = new Hud(root, LEVELS, this);
     this.sound.setMuted(this.save.settings.muted);
-    const unsolved = LEVELS.findIndex((l) => !this.save.levels[l.id]);
     this.flight = new Flight(prepareLevel(LEVELS[0]!));
-    this.openLevel(Math.max(0, unsolved));
+    this.openLevel(nextUnsolved(this.save));
   }
 
   // --- Main loop ---
@@ -106,17 +107,25 @@ export class Game implements InputTarget, HudActions {
       fresh,
       all: save.levels[def.id]!.stamps,
       bestFuel: save.levels[def.id]!.bestFuel,
-      hasNext: !this.trial && this.levelIndex + 1 < LEVELS.length,
+      hasNext: !this.trial && this.nextIsOpen(),
       still: this.effects.reducedMotion,
     });
   }
 
-  private onEvent(event: SimEvent): void {
+  private nextIsOpen(): boolean {
+    const next = LEVELS[this.levelIndex + 1];
+    return next !== undefined && missingFor(next.chapter, this.save) === 0;
+  }
+
+  private onEvent(event: SimEvent | Assist): void {
     const { flight, effects, sound } = this;
     if (event.type === 'pickup') {
       effects.pickup(event);
       sound.pickup();
       this.finishTips('pickup');
+    } else if (event.type === 'assist') {
+      effects.speedChange(event, event.delta);
+      sound.assist(event.delta);
     } else if (event.type === 'postcard') {
       effects.pickup(event);
       sound.postcard();
@@ -278,6 +287,7 @@ export class Game implements InputTarget, HudActions {
   toggleFreeze(): void {
     if (this.flight.ended || this.flight.aiming) return;
     this.flight.toggleFreeze();
+    this.finishTips('play');
     this.sound.freeze(this.flight.frozen);
   }
 
@@ -360,7 +370,7 @@ export class Game implements InputTarget, HudActions {
   }
 
   next(): void {
-    if (this.levelIndex + 1 < LEVELS.length) this.openLevel(this.levelIndex + 1);
+    if (this.nextIsOpen()) this.openLevel(this.levelIndex + 1);
   }
 
   toggleSlingshot(): void {
@@ -389,6 +399,6 @@ export class Game implements InputTarget, HudActions {
   private refreshMenu(): void {
     const { slingshot, muted } = this.save.settings;
     this.hud.showMenu(this.menuOpen, slingshot, muted);
-    this.hud.showLevels(this.levelsOpen, this.save, this.flight.level.def.id);
+    this.hud.showLevels(this.levelsOpen, this.save, this.flight.level.def);
   }
 }

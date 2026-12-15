@@ -1,4 +1,5 @@
-import { KEPT_ATTEMPTS, TRAIL_TICKS } from './config.ts';
+import { ASSIST_SHOWN, KEPT_ATTEMPTS, TRAIL_TICKS } from './config.ts';
+import { noVisits, trackAssists, type Assist, type Visits } from './sim/assist.ts';
 import type { Level } from './sim/level.ts';
 import { applyBurn, canBurn, cloneState, initialState, step } from './sim/step.ts';
 import type { Burn, SimEvent, SimState, Vec } from './sim/types.ts';
@@ -23,7 +24,8 @@ export class Flight {
   /** Trails of the last few attempts, oldest first. */
   attempts: TrailPoint[][] = [];
 
-  private saves: { state: SimState; trailLength: number }[] = [];
+  private visits: Visits;
+  private saves: { state: SimState; trailLength: number; visits: Visits }[] = [];
   private frozenBeforeAim = true;
   /** True when the ship has flown since the last rewind, so the trail is new. */
   private flew = false;
@@ -32,24 +34,28 @@ export class Flight {
     this.level = level;
     this.state = initialState(level);
     this.previous = { x: this.state.x, y: this.state.y };
+    this.visits = noVisits(level);
   }
 
   get ended(): boolean {
     return this.state.status !== 'docked' && this.state.status !== 'flying';
   }
 
-  tick(): SimEvent[] {
+  tick(): (SimEvent | Assist)[] {
     if (this.frozen || this.ended) return [];
     const events: SimEvent[] = [];
+    let assists: Assist[] = [];
     this.previous = { x: this.state.x, y: this.state.y };
     const flying = this.state.status === 'flying';
     step(this.level, this.state, events);
     if (flying) {
       this.flew = true;
+      const launched = this.burns.length === 1 && this.state.tick === this.burns[0]!.tick + 1;
+      assists = trackAssists(this.level, this.state, this.visits, launched).filter((a) => Math.abs(a.delta) >= ASSIST_SHOWN);
       if (this.state.tick % TRAIL_TICKS === 0 || this.ended) this.addTrailPoint();
     }
     if (this.ended) this.frozen = true;
-    return events;
+    return [...events, ...assists];
   }
 
   /** Freeze time to aim. Returns false when no burn is possible. */
@@ -70,7 +76,7 @@ export class Flight {
 
   /** Fire a burn made by legalBurn and let time run. */
   fire(burn: Vec): void {
-    this.saves.push({ state: cloneState(this.state), trailLength: this.trail.length });
+    this.saves.push({ state: cloneState(this.state), trailLength: this.trail.length, visits: [...this.visits] });
     applyBurn(this.level, this.state, burn);
     this.burns.push({ tick: this.state.tick, dx: burn.x, dy: burn.y });
     this.addTrailPoint();
@@ -94,6 +100,7 @@ export class Flight {
     this.trail.length = save.trailLength;
     this.burns.pop();
     this.reset(save.state);
+    this.visits = save.visits;
   }
 
   restart(): void {
@@ -102,6 +109,7 @@ export class Flight {
     this.burns = [];
     this.saves = [];
     this.reset(initialState(this.level));
+    this.visits = noVisits(this.level);
   }
 
   private reset(state: SimState): void {

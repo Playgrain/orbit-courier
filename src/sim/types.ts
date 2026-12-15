@@ -53,7 +53,7 @@ export interface Burn {
 /** A short hint inside a level, shown until the player has done the thing. */
 export interface Tip {
   text: string;
-  until: 'launch' | 'pickup' | 'secondBurn' | 'win';
+  until: 'play' | 'launch' | 'pickup' | 'secondBurn' | 'win';
 }
 
 export type StampName = 'delivered' | 'thrifty' | 'scenic';

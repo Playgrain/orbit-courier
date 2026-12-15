@@ -73,6 +73,7 @@ export class Renderer {
       return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
     };
 
+    this.drawOrbits(level, blended);
     for (const body of level.bodies) drawField(ctx, blended(body.path), body.def, reduced ? 0.5 : this.pulse);
 
     flight.attempts.forEach((trail, i) => {
@@ -182,6 +183,21 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
+  /** Thin circles show where moving things will go. */
+  private drawOrbits(level: Level, where: (path: Level['station']) => Vec): void {
+    const { ctx } = this;
+    ctx.lineWidth = 1.5;
+    const orbit = (path: Level['station'], color: string) => {
+      if (path.still) return;
+      const center = where(path.parent);
+      ctx.strokeStyle = color;
+      circle(ctx, center.x, center.y, path.radius);
+      ctx.stroke();
+    };
+    for (const body of level.bodies) orbit(body.path, body.def.color + '55');
+    for (const path of [...level.mailboxes, ...level.packages, level.postcard, level.station]) orbit(path, COLORS.cream + '20');
+  }
+
   /** Where moving bodies and mailboxes will be when the prediction ends. */
   private drawGhosts(level: Level, prediction: Prediction, tick: number): void {
     if (prediction.end.tick === tick) return;
@@ -189,6 +205,14 @@ export class Renderer {
     for (const body of level.bodies) {
       if (!body.path.still) drawBody(this.ctx, positionAt(body.path, prediction.end.tick), body.def);
     }
+    level.mailboxes.forEach((path, i) => {
+      if (path.still) return;
+      drawMailbox(this.ctx, positionAt(path, prediction.end.tick), level.def.mailboxes[i]!.symbol, MAILBOX_RADIUS, false, false);
+    });
+    level.packages.forEach((path, i) => {
+      if (path.still || prediction.end.packages[i] !== 'waiting') return;
+      drawPackage(this.ctx, positionAt(path, prediction.end.tick), level.def.packages[i]!.symbol, 1, 0);
+    });
     this.ctx.globalAlpha = 1;
   }
 
