@@ -1,0 +1,146 @@
+import { COLORS } from '../config.ts';
+import type { Vec } from '../sim/types.ts';
+import { circle, drawEnvelope, FONT } from './shapes.ts';
+
+interface Particle {
+  kind: 'puff' | 'envelope' | 'spark';
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  spin: number;
+  size: number;
+  age: number;
+  life: number;
+  color: string;
+}
+
+interface Stamp extends Vec {
+  text: string;
+  age: number;
+}
+
+/** Short-lived decoration. Nothing here can influence the simulation. */
+export class Effects {
+  reducedMotion = false;
+  private particles: Particle[] = [];
+  private stamps: Stamp[] = [];
+  private shakeLeft = 0;
+
+  clear(): void {
+    this.particles = [];
+    this.stamps = [];
+    this.shakeLeft = 0;
+  }
+
+  /** Exhaust flies opposite to the burn. */
+  burn(at: Vec, burn: Vec): void {
+    const power = Math.hypot(burn.x, burn.y);
+    const back = Math.atan2(-burn.y, -burn.x);
+    const count = 6 + Math.round(power / 8);
+    for (let i = 0; i < count; i++) {
+      const angle = back + (Math.random() - 0.5) * 0.9;
+      const speed = (0.3 + Math.random()) * (30 + power * 0.7);
+      this.add('puff', at, angle, speed, 4 + Math.random() * 5 + power / 40, 0.45 + Math.random() * 0.4, i % 3 ? COLORS.cream : COLORS.gold);
+    }
+    this.shakeLeft = Math.max(this.shakeLeft, (power / 200) * 0.22);
+  }
+
+  pickup(at: Vec): void {
+    for (let i = 0; i < 12; i++) this.add('spark', at, (i / 12) * Math.PI * 2, 110, 3.5, 0.45, COLORS.gold);
+  }
+
+  delivery(at: Vec, text: string): void {
+    this.stamps.push({ x: at.x, y: at.y - 58, text, age: 0 });
+    for (let i = 0; i < 16; i++) this.add('spark', at, (i / 16) * Math.PI * 2, 150, 4, 0.55, COLORS.mint);
+    this.shakeLeft = Math.max(this.shakeLeft, 0.12);
+  }
+
+  crash(at: Vec, velocity: Vec): void {
+    for (let i = 0; i < 12; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const p = this.add('envelope', at, angle, 25 + Math.random() * 75, 0.8 + Math.random() * 0.6, 3 + Math.random() * 1.5, COLORS.cream);
+      p.vx -= velocity.x * 0.15;
+      p.vy -= velocity.y * 0.15;
+    }
+    for (let i = 0; i < 10; i++) {
+      this.add('puff', at, Math.random() * Math.PI * 2, 60 + Math.random() * 60, 9, 0.5, COLORS.cream);
+    }
+    this.shakeLeft = Math.max(this.shakeLeft, 0.25);
+  }
+
+  update(dt: number): void {
+    this.shakeLeft = Math.max(0, this.shakeLeft - dt);
+    for (const p of this.particles) {
+      p.age += dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.angle += p.spin * dt;
+      const drag = Math.exp(-(p.kind === 'envelope' ? 0.7 : 3) * dt);
+      p.vx *= drag;
+      p.vy *= drag;
+    }
+    this.particles = this.particles.filter((p) => p.age < p.life);
+    for (const s of this.stamps) s.age += dt;
+    this.stamps = this.stamps.filter((s) => s.age < 1.8);
+  }
+
+  shake(): Vec {
+    if (this.reducedMotion || this.shakeLeft <= 0) return { x: 0, y: 0 };
+    const size = this.shakeLeft * 26;
+    return { x: (Math.random() - 0.5) * size, y: (Math.random() - 0.5) * size };
+  }
+
+  draw(ctx: CanvasRenderingContext2D): void {
+    for (const p of this.particles) {
+      const left = 1 - p.age / p.life;
+      ctx.globalAlpha = p.kind === 'envelope' ? Math.min(1, left * 3) : left * 0.85;
+      if (p.kind === 'envelope') {
+        drawEnvelope(ctx, p.x, p.y, p.angle, p.size);
+      } else {
+        ctx.fillStyle = p.color;
+        circle(ctx, p.x, p.y, p.kind === 'puff' ? p.size * (1.6 - left * 0.6) : p.size * left);
+        ctx.fill();
+      }
+    }
+    for (const s of this.stamps) {
+      // Lands large, then settles, like a rubber stamp.
+      const land = this.reducedMotion ? 1 : Math.min(1, s.age / 0.12);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, land + 0.2) * Math.min(1, (1.8 - s.age) * 3);
+      ctx.translate(s.x, s.y);
+      ctx.rotate(-0.12);
+      ctx.scale(2.2 - 1.2 * land, 2.2 - 1.2 * land);
+      ctx.font = `800 18px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const width = ctx.measureText(s.text).width + 22;
+      ctx.strokeStyle = COLORS.mint;
+      ctx.fillStyle = COLORS.mint;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(-width / 2, -15, width, 30);
+      ctx.fillText(s.text, 0, 1);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  private add(kind: Particle['kind'], at: Vec, angle: number, speed: number, size: number, life: number, color: string): Particle {
+    const p: Particle = {
+      kind,
+      x: at.x,
+      y: at.y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      angle: Math.random() * 6,
+      spin: (Math.random() - 0.5) * 5,
+      size,
+      age: 0,
+      life,
+      color,
+    };
+    this.particles.push(p);
+    return p;
+  }
+}

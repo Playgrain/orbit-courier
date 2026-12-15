@@ -1,0 +1,303 @@
+import type { Sound } from './audio/audio.ts';
+import { FAST_FORWARD, MAX_BURN, STUCK_SECONDS, TICKS_PER_SECOND } from './config.ts';
+import { Flight } from './flight.ts';
+import { Aim } from './input/aim.ts';
+import type { InputTarget } from './input/input.ts';
+import { LEVELS } from './levels/index.ts';
+import type { Effects } from './render/effects.ts';
+import type { Renderer } from './render/renderer.ts';
+import { burnCost, legalBurn } from './sim/burn.ts';
+import { prepareLevel } from './sim/level.ts';
+import type { SimEvent, Tip, Vec } from './sim/types.ts';
+import { Hud, type HudActions, type Message } from './ui/hud.ts';
+
+const RESULTS_DELAY = 0.9; // s between the last stamp and the results
+const KEY_AIM_START = 60; // fuel, when aiming starts with the keyboard
+
+/** Connects the flight to input, drawing, sound and menus. */
+export class Game implements InputTarget, HudActions {
+  flight: Flight;
+  private levelIndex = 0;
+  private aim: Aim | null = null;
+  private aimStep = 0;
+  private slingshot = false;
+  private menuOpen = false;
+  private fast = false;
+  private ticksDue = 0;
+  private time = 0;
+  private wonFor = 0;
+  private resultsShown = false;
+  /** Teaching tips already dealt with in this level. */
+  private tipsDone = new Set<Tip>();
+  private readonly hud: Hud;
+  private readonly renderer: Renderer;
+  private readonly effects: Effects;
+  private readonly sound: Sound;
+
+  constructor(root: HTMLElement, renderer: Renderer, effects: Effects, sound: Sound) {
+    this.renderer = renderer;
+    this.effects = effects;
+    this.sound = sound;
+    this.hud = new Hud(root, LEVELS, this);
+    this.flight = new Flight(prepareLevel(LEVELS[0]!));
+    this.openLevel(0);
+  }
+
+  // --- Main loop ---
+
+  frame(dt: number): void {
+    this.time += dt;
+    const { flight } = this;
+    if (!flight.frozen) {
+      this.ticksDue += dt * TICKS_PER_SECOND * (this.fast ? FAST_FORWARD : 1);
+      while (this.ticksDue >= 1 && !flight.frozen) {
+        this.ticksDue -= 1;
+        for (const event of flight.tick()) this.onEvent(event);
+      }
+    }
+    if (flight.frozen) this.ticksDue = 0;
+    this.effects.update(dt);
+
+    if (flight.state.status === 'won' && !this.resultsShown) {
+      this.wonFor += dt;
+      if (this.wonFor >= RESULTS_DELAY) {
+        this.resultsShown = true;
+        this.hud.showResults({
+          fuel: flight.state.fuel,
+          burns: flight.state.burns,
+          seconds: (flight.state.tick - flight.burns[0]!.tick) / TICKS_PER_SECOND,
+          hasNext: this.levelIndex + 1 < LEVELS.length,
+        });
+      }
+    }
+
+    const burn = this.aimedBurn();
+    const { ax, ay, status } = flight.state;
+    this.sound.gravity(status === 'flying' && !flight.frozen ? Math.hypot(ax, ay) : 0);
+    this.hud.update(flight, burn, this.fast);
+    this.hud.setMessage(this.message());
+    this.renderer.draw({
+      flight,
+      blend: this.ticksDue,
+      burn,
+      fineAim: this.aim?.fine ?? false,
+      dt,
+      time: this.time,
+    });
+  }
+
+  private onEvent(event: SimEvent): void {
+    const { flight, effects, sound } = this;
+    if (event.type === 'pickup') {
+      effects.pickup(event);
+      sound.pickup();
+      this.finishTips('pickup');
+    } else if (event.type === 'delivery') {
+      effects.delivery(event, 'DELIVERED');
+      sound.delivery();
+    } else if (event.type === 'won') {
+      sound.allDelivered();
+      this.finishTips('win');
+    } else if (event.type === 'crash') {
+      effects.crash(event, { x: flight.state.vx, y: flight.state.vy });
+      sound.crash();
+    } else {
+      sound.cancel();
+    }
+  }
+
+  private message(): Message {
+    const { flight } = this;
+    const { state, level } = flight;
+    if (state.status === 'won') return null;
+    if (state.status === 'crashed') return { text: 'Mail everywhere. Try that again?', retry: true };
+    if (state.status === 'lost') return { text: 'Too far out. Nobody lives there.', retry: true };
+    const stuck = state.status === 'flying' && state.fuel < 1;
+    if (stuck && state.tick - state.progressTick > STUCK_SECONDS * TICKS_PER_SECOND) {
+      return { text: 'The tank is empty. Rewind whenever you like.', retry: true };
+    }
+    const tip = level.def.tips.find((t) => !this.tipsDone.has(t));
+    if (state.status === 'docked') return { slip: level.def.slip, text: tip?.text ?? '' };
+    return tip ? { text: tip.text } : null;
+  }
+
+  private finishTips(until: Tip['until']): void {
+    for (const tip of this.flight.level.def.tips) if (tip.until === until) this.tipsDone.add(tip);
+  }
+
+  /** The rounded burn the current aim would fire, or null. */
+  private aimedBurn(): Vec | null {
+    if (!this.aim || this.aim.cancels) return null;
+    const sign = this.slingshot && this.aim.source === 'pointer' ? -1 : 1;
+    return legalBurn(this.aim.x * sign, this.aim.y * sign, this.flight.state.fuel);
+  }
+
+  /** Quiet clicks while the strength changes. */
+  private aimSound(): void {
+    const burn = this.aimedBurn();
+    const step = burn ? Math.floor(burnCost(burn) / 20) : 0;
+    if (step !== this.aimStep) this.sound.aimTick(step / 10);
+    this.aimStep = step;
+  }
+
+  // --- Input ---
+
+  get playing(): boolean {
+    return !this.menuOpen;
+  }
+
+  get aiming(): 'pointer' | 'keyboard' | null {
+    return this.aim?.source ?? null;
+  }
+
+  anyInput(): void {
+    this.sound.start();
+  }
+
+  dragStart(): boolean {
+    if (!this.playing || !this.flight.startAim()) return false;
+    this.aim = new Aim('pointer');
+    this.aimStep = 0;
+    this.sound.aimStart();
+    return true;
+  }
+
+  dragMove(dx: number, dy: number, shift: boolean): void {
+    if (this.aim?.source !== 'pointer') return;
+    this.aim.drag(dx, dy, shift);
+    this.aimSound();
+  }
+
+  touchMove(dx: number, dy: number, pxPerMs: number): void {
+    if (this.aim?.source !== 'pointer') return;
+    this.aim.touch(dx, dy, pxPerMs);
+    this.aimSound();
+  }
+
+  keyAim(turn: number, strength: number, fine: boolean): void {
+    if (this.aim?.source === 'pointer') return;
+    if (!this.aim) {
+      if (!this.flight.startAim()) return;
+      const { status, vx, vy } = this.flight.state;
+      const speed = Math.hypot(vx, vy);
+      const start =
+        status === 'flying' && speed > 0
+          ? { x: (vx / speed) * KEY_AIM_START, y: (vy / speed) * KEY_AIM_START }
+          : { x: KEY_AIM_START, y: 0 };
+      this.aim = new Aim('keyboard', start);
+      this.sound.aimStart();
+    }
+    this.aim.turn(turn);
+    this.aim.stretch(strength, Math.min(MAX_BURN, Math.max(this.flight.state.fuel, 8)));
+    this.aim.fine = fine;
+    this.aimSound();
+  }
+
+  release(): void {
+    const burn = this.aimedBurn();
+    if (!burn) {
+      this.cancelAim();
+      return;
+    }
+    const { flight } = this;
+    this.aim = null;
+    flight.fire(burn);
+    this.effects.burn(flight.state, burn);
+    this.renderer.burned(burn);
+    this.sound.burn(burnCost(burn) / MAX_BURN);
+    this.finishTips('launch');
+    if (flight.state.burns > 1) this.finishTips('secondBurn');
+  }
+
+  cancelAim(): void {
+    if (!this.aim) return;
+    this.aim = null;
+    this.flight.cancelAim();
+    this.sound.cancel();
+  }
+
+  toggleFreeze(): void {
+    if (this.flight.ended || this.flight.aiming) return;
+    this.flight.toggleFreeze();
+    this.sound.freeze(this.flight.frozen);
+  }
+
+  rewind(): void {
+    this.aim = null;
+    this.flight.rewind();
+    this.afterRewind();
+  }
+
+  restart(): void {
+    this.aim = null;
+    this.flight.restart();
+    this.afterRewind();
+  }
+
+  private afterRewind(): void {
+    this.ticksDue = 0;
+    this.wonFor = 0;
+    this.resultsShown = false;
+    this.hud.showResults(null);
+    this.effects.clear();
+    this.sound.rewind();
+  }
+
+  fastForward(on: boolean): void {
+    this.fast = on;
+  }
+
+  focusLost(): void {
+    this.cancelAim();
+    this.fast = false;
+    if (!this.flight.ended) this.flight.frozen = true;
+  }
+
+  // --- Menus ---
+
+  menu(): void {
+    this.cancelAim();
+    if (!this.flight.ended) this.flight.frozen = true;
+    this.menuOpen = !this.menuOpen;
+    this.refreshMenu();
+  }
+
+  openLevel(index: number): void {
+    this.levelIndex = index;
+    const level = prepareLevel(LEVELS[index]!);
+    this.flight = new Flight(level);
+    this.aim = null;
+    this.tipsDone.clear();
+    this.ticksDue = 0;
+    this.wonFor = 0;
+    this.resultsShown = false;
+    this.menuOpen = false;
+    this.effects.clear();
+    this.hud.setLevel(level.def);
+    this.hud.showResults(null);
+    this.refreshMenu();
+  }
+
+  next(): void {
+    if (this.levelIndex + 1 < LEVELS.length) this.openLevel(this.levelIndex + 1);
+  }
+
+  toggleSlingshot(): void {
+    this.slingshot = !this.slingshot;
+    this.refreshMenu();
+  }
+
+  toggleSound(): void {
+    this.sound.setMuted(!this.sound.isMuted);
+    this.refreshMenu();
+  }
+
+  tap(): void {
+    this.sound.start();
+    this.sound.tap();
+  }
+
+  private refreshMenu(): void {
+    this.hud.showMenu(this.menuOpen, this.slingshot, this.sound.isMuted);
+  }
+}
