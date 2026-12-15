@@ -301,10 +301,10 @@ export function route(level: Level, burns: Burn[]): Vec[] {
 }
 
 /**
- * Good places for a postcard: passed by a few winning flights, but well away
- * from the easy solution. `fits` rejects places that touch other things.
+ * Good places for a postcard: passed by a few winning flights, but at least
+ * `apart` away from the easy solution. `fits` rejects places that touch other things.
  */
-export function postcardSpots(level: Level, wins: Win[], easy: Burn[], fits: (at: Vec) => boolean): { at: Vec; wins: Win[] }[] {
+export function postcardSpots(level: Level, wins: Win[], easy: Burn[], fits: (at: Vec) => boolean, apart = 60): { at: Vec; wins: Win[] }[] {
   const size = 20;
   const easyRoute = route(level, easy);
   const cells = new Map<string, { at: Vec; wins: Win[] }>();
@@ -322,7 +322,7 @@ export function postcardSpots(level: Level, wins: Win[], easy: Burn[], fits: (at
   }
   const rated = [...cells.values()].flatMap((cell) => {
     const away = Math.min(...easyRoute.map((p) => Math.hypot(p.x - cell.at.x, p.y - cell.at.y)));
-    if (away < 60 || !fits(cell.at)) return [];
+    if (away < apart || !fits(cell.at)) return [];
     // Far from the easy route is good, and so is more than one lucky way to get there.
     return [{ ...cell, score: Math.min(away, 160) + 12 * Math.min(cell.wins.length, 6) }];
   });

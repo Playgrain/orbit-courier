@@ -93,7 +93,10 @@ let scenicBest: Win[];
 if (args.includes('--postcard') && steady) {
   const fits = (at: Vec) => !validateLevel({ ...def, postcard: at }).some((p) => p.startsWith('postcard'));
   let spots = postcardSpots(level, all, steady.burns, fits);
-  if (spots.length === 0) spots = postcardSpots(level, vary(level, [...all.sort(byFuel).slice(0, 20), steady], 400, maxTicks), steady.burns, fits);
+  if (spots.length === 0) {
+    const more = vary(level, [...all.sort(byFuel).slice(0, 20), steady], 1500, maxTicks);
+    for (const apart of [60, 45, 34]) if (spots.length === 0) spots = postcardSpots(level, more, steady.burns, fits, apart);
+  }
   if (spots.length === 0) throw new Error('No place for a postcard found');
   postcard = spots[0]!.at;
   scenicLevel = prepareLevel({ ...def, postcard });

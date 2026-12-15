@@ -54,7 +54,7 @@ All numbers here are untested starting values. Put shared ones in `src/config.ts
 - Drag length sets the strength: 1.6 world units of drag equal 1 fuel, up to 200 per burn. Aims under 8 fuel cancel.
 - By default the ship burns in the direction of the drag. Offer a setting for slingshot style, where the player pulls back instead.
 - The burn arrow stops at the fuel that remains. Show the cost as a number beside it and as a marked section of the fuel bar.
-- Each level sets its own fuel, usually 150 to 400. There is no limit on the number of burns unless a level says so.
+- Each level sets its own fuel, usually 150 to 400. There is no limit on the number of burns unless a level says so (3-5 allows one).
 
 ### Gravity
 
@@ -87,6 +87,7 @@ All numbers here are untested starting values. Put shared ones in `src/config.ts
 
 - The ship is a circle of radius 8 for solid collisions. Packages and postcards are collected within 24 units, and mailboxes accept deliveries within 28.
 - The level is won when every package is delivered. The ship does not need to return or stop.
+- A late express package or a melted ice cream also ends the flight, with the same offer to rewind.
 - The flight fails if the ship hits a solid body, enters a heat ring or stays more than 200 units outside the playfield for 3 seconds.
 - On failure, freeze with the trail visible and offer Rewind and Restart at once. Show no separate "game over" screen.
 - If the fuel is gone, let the flight continue, since it may still succeed. After 10 seconds without a pickup or delivery, show a gentle suggestion to rewind.
@@ -116,8 +117,8 @@ Delivering 5 of the 8 levels in a chapter opens the next one. Inside an open cha
 |---|---|
 | **Standard** | Collect it and deliver it to the mailbox with the same symbol |
 | **Fragile** | Must be delivered at a speed below 90, measured relative to the mailbox. The mailbox ring shows whether the ship is slow enough. Passing too fast does not deliver, but does not break it either |
-| **Express** | Must be delivered before a visible countdown ends. It counts simulation time only, so frozen time is free |
-| **Ice cream** | Melts inside a star's field, faster near the center. A visible meter shows how much is left |
+| **Express** | Must be delivered before a visible countdown ends. It starts at launch, so waiting at the dock is free, and counts simulation time only, so frozen time is free |
+| **Ice cream** | Melts inside a star's field once it is on board: 60% per second at the center, fading to nothing at the edge. A visible meter shows how much is left |
 
 A ship can carry any number of packages. Every package and mailbox pair uses a symbol as well as a color.
 

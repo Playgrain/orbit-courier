@@ -78,6 +78,11 @@ export function validateLevel(def: LevelDef): string[] {
     for (const mouth of spots.filter((s) => s.name.startsWith('wormhole'))) {
       for (const s of spots) if (s !== mouth && distance(s.at, mouth.at) < 56) found.add(`${s.name} is too close to ${mouth.name}`);
     }
+    if (tick === 0) {
+      spots.forEach((a, i) => {
+        for (const b of spots.slice(i + 1)) if (distance(a.at, b.at) < 44) found.add(`${a.name} covers ${b.name}`);
+      });
+    }
     bodies.forEach((a, i) => {
       if (a.x < 0 || a.y < 0 || a.x > FIELD_W || a.y > FIELD_H) found.add(`${a.id} leaves the playfield`);
       for (const b of bodies.slice(i + 1)) {

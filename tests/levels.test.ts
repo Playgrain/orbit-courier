@@ -4,6 +4,7 @@ import { validateLevel } from '../src/levels/validate.ts';
 import { burnCost, legalBurn } from '../src/sim/burn.ts';
 import { prepareLevel } from '../src/sim/level.ts';
 import { replay } from '../src/sim/replay.ts';
+import type { LevelDef } from '../src/sim/types.ts';
 import { earnedStamps, STAMPS } from '../src/sim/stamps.ts';
 import { MIN_AIM } from '../src/config.ts';
 import { changedBurn, moves, MUST, MUST_MOVING, tryFlight } from '../tools/solver.ts';
@@ -51,6 +52,24 @@ describe('what the levels teach', () => {
       const a = (degrees * Math.PI) / 180;
       const burn = legalBurn(Math.cos(a) * def.fuel, Math.sin(a) * def.fuel, def.fuel)!;
       expect(tryFlight(level, [{ tick: 0, dx: burn.x, dy: burn.y }])).toBeNull();
+    }
+  });
+
+  // Wins can also be missed by a coarse look, so this only guards against clear shortcuts.
+  it.each([
+    ['3-2', { clouds: [] }],
+    ['3-5', { clouds: [] }],
+    ['4-4', { cans: [] }],
+    ['4-8', { cans: [] }],
+  ] as const)('%s is not won by one burn without its helper', (id, change) => {
+    const def = LEVELS.find((l) => l.id === id)!;
+    const level = prepareLevel({ ...def, ...change } as LevelDef);
+    for (let degrees = 0; degrees < 360; degrees += 3) {
+      for (let power = 20; power <= def.fuel; power += 10) {
+        const a = (degrees * Math.PI) / 180;
+        const burn = legalBurn(Math.cos(a) * power, Math.sin(a) * power, def.fuel)!;
+        expect(tryFlight(level, [{ tick: 0, dx: burn.x, dy: burn.y }])).toBeNull();
+      }
     }
   });
 
