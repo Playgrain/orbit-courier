@@ -33,9 +33,40 @@ export interface BodyDef {
   look: PlanetLook;
 }
 
+/** Fragile: deliver slowly. Express: deliver in time. Icecream: keep away from stars. */
+export type PackageKind = 'fragile' | 'express' | 'icecream';
+
 export interface PackageDef {
   symbol: SymbolName;
   at: Place;
+  /** Left out for a standard package. */
+  kind?: PackageKind;
+  /** Express only: seconds from launch to delivery. */
+  seconds?: number;
+}
+
+/** Slows the ship down. */
+export interface CloudDef {
+  at: Place;
+  radius: number;
+}
+
+/** Solid, without gravity. */
+export interface AsteroidDef {
+  at: Place;
+  radius: number;
+}
+
+/** Adds fuel once. */
+export interface CanDef {
+  at: Place;
+  fuel: number;
+}
+
+/** Two mouths. Entering one moves the ship to the other. */
+export interface WormholeDef {
+  a: Place;
+  b: Place;
 }
 
 export interface MailboxDef {
@@ -66,10 +97,16 @@ export interface LevelDef {
   name: string;
   slip: string;
   fuel: number;
+  /** Most burns allowed, for the rare level that limits them. */
+  maxBurns?: number;
   station: Place;
   bodies: BodyDef[];
   packages: PackageDef[];
   mailboxes: MailboxDef[];
+  clouds?: CloudDef[];
+  asteroids?: AsteroidDef[];
+  cans?: CanDef[];
+  wormholes?: WormholeDef[];
   /** An optional extra. Collecting it and winning earns the Scenic stamp. */
   postcard: Place;
   tips: Tip[];
@@ -82,7 +119,8 @@ export interface LevelDef {
 // --- Simulation state ---
 
 export type PackageState = 'waiting' | 'carried' | 'delivered';
-export type Status = 'docked' | 'flying' | 'won' | 'crashed' | 'lost';
+/** Spoiled: an express package was late, or an ice cream melted. */
+export type Status = 'docked' | 'flying' | 'won' | 'crashed' | 'lost' | 'spoiled';
 
 export interface SimState {
   tick: number;
@@ -99,13 +137,23 @@ export interface SimState {
   /** One entry per package, in level order. */
   packages: PackageState[];
   postcard: boolean;
+  /** What is left of each package, 1 to 0. Only ice cream ever melts. */
+  ice: number[];
+  /** Which fuel cans have been taken. */
+  cans: boolean[];
+  /** The wormhole mouth the ship just came out of, or -1. It stays shut until the ship has left it. */
+  mouth: number;
+  launchTick: number;
   /** Ticks in a row spent beyond the margin around the playfield. */
   outTicks: number;
-  /** Tick of the last launch, pickup or delivery. */
+  /** Tick of the last launch, pickup, delivery or fuel can. */
   progressTick: number;
 }
 
 export type SimEvent =
-  | { type: 'pickup' | 'delivery'; index: number; tick: number; x: number; y: number }
+  /** tooFast: a fragile package reached its mailbox, but not slowly enough. */
+  | { type: 'pickup' | 'delivery' | 'tooFast' | 'spoiled' | 'can'; index: number; tick: number; x: number; y: number }
   | { type: 'postcard' | 'won' | 'lost'; tick: number; x: number; y: number }
-  | { type: 'crash'; body: number; tick: number; x: number; y: number };
+  /** x and y are the entrance. */
+  | { type: 'wormhole'; tick: number; x: number; y: number; exit: Vec }
+  | { type: 'crash'; into: 'body' | 'asteroid' | 'heat'; tick: number; x: number; y: number };

@@ -9,7 +9,8 @@ import type { Effects } from './render/effects.ts';
 import type { Renderer } from './render/renderer.ts';
 import { burnCost, legalBurn } from './sim/burn.ts';
 import type { Assist } from './sim/assist.ts';
-import { prepareLevel } from './sim/level.ts';
+import { positionAt, prepareLevel } from './sim/level.ts';
+import { secondsLeft } from './sim/step.ts';
 import { earnedStamps } from './sim/stamps.ts';
 import type { LevelDef, SimEvent, Tip, Vec } from './sim/types.ts';
 import { emptySave, loadSave, recordWin, storeSave, type Save } from './storage.ts';
@@ -66,6 +67,7 @@ export class Game implements InputTarget, HudActions {
       while (this.ticksDue >= 1 && !flight.frozen) {
         this.ticksDue -= 1;
         for (const event of flight.tick()) this.onEvent(event);
+        this.tickClocks();
       }
     }
     if (flight.frozen) this.ticksDue = 0;
@@ -82,6 +84,7 @@ export class Game implements InputTarget, HudActions {
     const burn = this.aimedBurn();
     const { ax, ay, status } = flight.state;
     this.sound.gravity(status === 'flying' && !flight.frozen ? Math.hypot(ax, ay) : 0);
+    this.sound.cloud(status === 'flying' && !flight.frozen && this.inCloud() ? Math.hypot(flight.state.vx, flight.state.vy) / 200 : 0);
     this.hud.update(flight, burn, this.fast);
     this.hud.setMessage(this.message());
     this.renderer.draw({
@@ -91,6 +94,24 @@ export class Game implements InputTarget, HudActions {
       fineAim: this.aim?.fine ?? false,
       dt,
       time: this.time,
+    });
+  }
+
+  /** Express packages tick once per second, louder near the end. */
+  private tickClocks(): void {
+    const { level, state } = this.flight;
+    if (state.status !== 'flying') return;
+    level.def.packages.forEach((p, i) => {
+      if (p.kind !== 'express' || state.packages[i] === 'delivered') return;
+      if ((state.tick - state.launchTick) % TICKS_PER_SECOND === 0) this.sound.clock(secondsLeft(level, state, i) <= 3);
+    });
+  }
+
+  private inCloud(): boolean {
+    const { level, state } = this.flight;
+    return level.clouds.some((c) => {
+      const at = positionAt(c.path, state.tick);
+      return Math.hypot(at.x - state.x, at.y - state.y) < c.radius;
     });
   }
 
@@ -132,6 +153,19 @@ export class Game implements InputTarget, HudActions {
     } else if (event.type === 'delivery') {
       effects.delivery(event, 'DELIVERED');
       sound.delivery();
+    } else if (event.type === 'can') {
+      effects.pickup(event);
+      effects.note(event, `+${flight.level.def.cans![event.index]!.fuel} fuel`);
+      sound.can();
+    } else if (event.type === 'tooFast') {
+      effects.note(event, 'Too fast');
+      sound.tooFast();
+    } else if (event.type === 'wormhole') {
+      effects.wormhole(event, event.exit);
+      sound.wormhole();
+    } else if (event.type === 'spoiled') {
+      effects.note(event, flight.level.def.packages[event.index]!.kind === 'express' ? 'Too late' : 'Melted');
+      sound.spoiled();
     } else if (event.type === 'won') {
       sound.allDelivered();
       this.finishTips('win');
@@ -147,11 +181,15 @@ export class Game implements InputTarget, HudActions {
     const { flight } = this;
     const { state, level } = flight;
     if (state.status === 'won' || this.editing) return null;
+    if (state.status === 'spoiled') {
+      const late = level.def.packages.some((p, i) => p.kind === 'express' && secondsLeft(level, state, i) <= 0);
+      return { text: late ? 'Too late. The customer has gone to bed.' : 'The ice cream is soup now.', retry: true };
+    }
     if (state.status === 'crashed') return { text: 'Mail everywhere. Try that again?', retry: true };
     if (state.status === 'lost') return { text: 'Too far out. Nobody lives there.', retry: true };
-    const stuck = state.status === 'flying' && state.fuel < 1;
+    const stuck = state.status === 'flying' && (state.fuel < 1 || state.burns === level.def.maxBurns);
     if (stuck && state.tick - state.progressTick > STUCK_SECONDS * TICKS_PER_SECOND) {
-      return { text: 'The tank is empty. Rewind whenever you like.', retry: true };
+      return { text: state.fuel < 1 ? 'The tank is empty. Rewind whenever you like.' : 'No burns left. Rewind whenever you like.', retry: true };
     }
     const tip = level.def.tips.find((t) => !this.tipsDone.has(t));
     if (state.status === 'docked') return { slip: level.def.slip, text: tip?.text ?? '' };

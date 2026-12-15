@@ -6,6 +6,8 @@ import type { Burn, SimEvent, SimState, Vec } from './sim/types.ts';
 
 export interface TrailPoint extends Vec {
   speed: number;
+  /** True where the ship came out of a wormhole, so no line leads here. */
+  jump?: boolean;
 }
 
 /**
@@ -48,10 +50,18 @@ export class Flight {
     this.previous = { x: this.state.x, y: this.state.y };
     const flying = this.state.status === 'flying';
     step(this.level, this.state, events);
+    const jump = events.find((e) => e.type === 'wormhole');
+    if (jump) {
+      this.previous = jump.exit;
+      this.trail.push({ x: jump.x, y: jump.y, speed: this.speed });
+      this.trail.push({ ...jump.exit, speed: this.speed, jump: true });
+      // Half a visit to a field says nothing about a slingshot.
+      this.visits = this.visits.map((v) => (v === null ? null : NaN));
+    }
     if (flying) {
       this.flew = true;
       const launched = this.burns.length === 1 && this.state.tick === this.burns[0]!.tick + 1;
-      assists = trackAssists(this.level, this.state, this.visits, launched).filter((a) => Math.abs(a.delta) >= ASSIST_SHOWN);
+      assists = trackAssists(this.level, this.state, this.visits, launched || jump !== undefined).filter((a) => Math.abs(a.delta) >= ASSIST_SHOWN);
       if (this.state.tick % TRAIL_TICKS === 0 || this.ended) this.addTrailPoint();
     }
     if (this.ended) this.frozen = true;
@@ -61,7 +71,7 @@ export class Flight {
   /** Freeze time to aim. Returns false when no burn is possible. */
   startAim(): boolean {
     if (this.aiming) return true;
-    if (!canBurn(this.state)) return false;
+    if (!canBurn(this.level, this.state)) return false;
     this.frozenBeforeAim = this.frozen;
     this.frozen = true;
     this.aiming = true;
@@ -127,8 +137,12 @@ export class Flight {
     this.flew = false;
   }
 
+  private get speed(): number {
+    return Math.sqrt(this.state.vx * this.state.vx + this.state.vy * this.state.vy);
+  }
+
   private addTrailPoint(): void {
-    const { x, y, vx, vy } = this.state;
-    this.trail.push({ x, y, speed: Math.sqrt(vx * vx + vy * vy) });
+    const { x, y } = this.state;
+    this.trail.push({ x, y, speed: this.speed });
   }
 }

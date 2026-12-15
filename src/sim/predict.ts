@@ -16,7 +16,7 @@ export function predict(level: Level, state: SimState, ticks: number, burn: Vec 
   const end = cloneState(state);
   const dots: Vec[] = [];
   const events: SimEvent[] = [];
-  if (burn && canBurn(end)) {
+  if (burn && canBurn(level, end)) {
     const legal = legalBurn(burn.x, burn.y, end.fuel);
     if (legal) applyBurn(level, end, legal);
   }

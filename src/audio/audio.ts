@@ -7,6 +7,7 @@ export class Sound {
   private out: GainNode | null = null;
   private hum: { osc: OscillatorNode; gain: GainNode } | null = null;
   private noise: AudioBuffer | null = null;
+  private rush: GainNode | null = null;
   private muted = false;
 
   /** Call from an input handler. Safe to call often. */
@@ -34,6 +35,18 @@ export class Sound {
       osc.connect(gain).connect(out);
       osc.start();
 
+      const wind = ctx.createBufferSource();
+      wind.buffer = noise;
+      wind.loop = true;
+      const soft = ctx.createBiquadFilter();
+      soft.type = 'bandpass';
+      soft.frequency.value = 520;
+      const rush = ctx.createGain();
+      rush.gain.value = 0;
+      wind.connect(soft).connect(rush).connect(out);
+      wind.start();
+
+      this.rush = rush;
       this.ctx = ctx;
       this.out = out;
       this.noise = noise;
@@ -104,6 +117,36 @@ export class Sound {
     const share = Math.min(1, Math.abs(delta) / 80);
     const [from, to] = delta > 0 ? [330, 500 + 400 * share] : [420, 260 - 100 * share];
     this.tone(from, to, 0.3, 0.12 + 0.12 * share, 'triangle');
+  }
+
+  can(): void {
+    this.tone(220, 520, 0.22, 0.3, 'sine');
+    this.tone(700, 1050, 0.14, 0.14, 'triangle', 0.16);
+  }
+
+  /** One tick of an express clock. */
+  clock(urgent: boolean): void {
+    this.tone(urgent ? 1500 : 1100, urgent ? 1400 : 1050, 0.03, urgent ? 0.16 : 0.06, 'square');
+  }
+
+  tooFast(): void {
+    this.tone(300, 300, 0.09, 0.14, 'square');
+    this.tone(230, 230, 0.14, 0.14, 'square', 0.11);
+  }
+
+  /** An express package was late, or an ice cream is gone. */
+  spoiled(): void {
+    [392, 330, 262].forEach((f, i) => this.tone(f, f * 0.97, 0.22, 0.22, 'triangle', i * 0.16));
+  }
+
+  wormhole(): void {
+    this.tone(180, 1400, 0.32, 0.24, 'sine');
+    this.tone(1400, 260, 0.36, 0.18, 'triangle', 0.1);
+  }
+
+  /** Soft rushing while inside a gas cloud. `share` is 0 outside and grows with speed. */
+  cloud(share: number): void {
+    if (this.ctx && this.rush) this.rush.gain.setTargetAtTime(0.5 * Math.min(1, share), this.ctx.currentTime, 0.08);
   }
 
   crash(): void {

@@ -3,14 +3,16 @@
 // Options: --burns 3 (most burns tried), --beam 150 (search width),
 // --seconds 20 (longest flight considered), --tries 300 (effort on forgiveness),
 // --wait 8 (seconds of waiting at the dock, if anything moves),
+// --fresh (forget the stored Delivered flight),
 // --postcard (move the postcard to a spot that some wins pass but the easy one does not),
-// --without moon (only look for wins with that body removed, to see if it is needed)
+// --without moon (only look for wins with that body removed, to see if it is needed. Also
+// clouds, asteroids, cans, wormholes, or kinds to turn every package into a standard one)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { LEVELS } from '../src/levels/index.ts';
 import { validateLevel } from '../src/levels/validate.ts';
 import { prepareLevel } from '../src/sim/level.ts';
 import type { Burn, Vec } from '../src/sim/types.ts';
-import { forgiveness, improve, postcardSpots, search, tryFlight, type Win } from './solver.ts';
+import { forgiveness, improve, postcardSpots, search, tryFlight, vary, type Win } from './solver.ts';
 
 const args = process.argv.slice(2);
 const option = (name: string, fallback: number) => {
@@ -22,7 +24,14 @@ const def = LEVELS.find((l) => l.id === id);
 if (!def) throw new Error(`Usage: npm run solve -- <level>, one of ${LEVELS.map((l) => l.id).join(', ')}`);
 
 const without = args.includes('--without') ? args[args.indexOf('--without') + 1] : null;
-const level = prepareLevel(without ? { ...def, bodies: def.bodies.filter((b) => b.id !== without) } : def);
+const isGroup = without === 'clouds' || without === 'asteroids' || without === 'cans' || without === 'wormholes';
+const level = prepareLevel(
+  without === 'kinds'
+    ? { ...def, packages: def.packages.map(({ symbol, at }) => ({ symbol, at })) }
+    : isGroup
+      ? { ...def, [without]: [] }
+      : { ...def, bodies: def.bodies.filter((b) => b.id !== without) },
+);
 const maxBurns = option('burns', 3);
 const beam = option('beam', 150);
 const wait = option('wait', 8) * 120;
@@ -41,6 +50,12 @@ wins.forEach((list, i) => {
   console.log(`  ${i + 1} burn${i ? 's' : ''}: ${list.length} wins${best ? `, best ${show(best)}` : ''}`);
 });
 if (without) process.exit();
+// A flight that is already stored counts as a win, so a good one is never lost.
+const stored = tryFlight(level, def.solutions.delivered);
+if (stored && !args.includes('--fresh')) {
+  while (wins.length < stored.burns.length) wins.push([]);
+  wins[stored.burns.length - 1]!.push(stored);
+}
 const all = wins.flat();
 if (all.length === 0) throw new Error('No solution found');
 const thriftiest = wins
@@ -52,17 +67,22 @@ console.log(`  thriftiest: ${show(thriftiest)}`);
 // The Delivered solution: the fewest burns that forgive small errors.
 let steady: Win | null = null;
 let steadyScore = -1;
+/** Forgiving enough comes first, then short flights. */
+const quality = (w: Win) => {
+  const f = forgiveness(level, w.burns);
+  return f >= 0.8 ? 2 + f - w.ticks / 120 / 50 : f;
+};
 for (const list of wins) {
   const rated = list
     .filter((_, i) => i % Math.ceil(list.length / 250) === 0)
-    .map((win) => ({ win, score: forgiveness(level, win.burns) }))
+    .map((win) => ({ win, score: quality(win) }))
     .sort((a, b) => b.score - a.score);
   for (const { win } of rated.slice(0, 5)) {
-    const better = improve(level, win, false, (w) => forgiveness(level, w.burns), option('tries', 300), maxTicks);
-    const score = forgiveness(level, better.burns);
+    const better = improve(level, win, false, quality, option('tries', 300), maxTicks);
+    const score = quality(better);
     if (score > steadyScore) [steady, steadyScore] = [better, score];
   }
-  if (steady) console.log(`  steadiest with up to ${wins.indexOf(list) + 1}: ${show(steady)}  forgiveness ${steadyScore.toFixed(2)} (0.80 needed)`);
+  if (steady) console.log(`  steadiest with up to ${wins.indexOf(list) + 1}: ${show(steady)}  forgiveness ${forgiveness(level, steady.burns).toFixed(2)} (0.80 needed)`);
   if (steadyScore >= 0.8) break;
 }
 
@@ -72,7 +92,8 @@ let postcard: Vec | null = null;
 let scenicBest: Win[];
 if (args.includes('--postcard') && steady) {
   const fits = (at: Vec) => !validateLevel({ ...def, postcard: at }).some((p) => p.startsWith('postcard'));
-  const spots = postcardSpots(level, all, steady.burns, fits);
+  let spots = postcardSpots(level, all, steady.burns, fits);
+  if (spots.length === 0) spots = postcardSpots(level, vary(level, [...all.sort(byFuel).slice(0, 20), steady], 400, maxTicks), steady.burns, fits);
   if (spots.length === 0) throw new Error('No place for a postcard found');
   postcard = spots[0]!.at;
   scenicLevel = prepareLevel({ ...def, postcard });

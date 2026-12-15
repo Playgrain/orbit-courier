@@ -1,5 +1,5 @@
-import { BODIES, COLORS } from '../config.ts';
-import type { BodyDef, SymbolName, Vec } from '../sim/types.ts';
+import { BODIES, CAN_RADIUS, COLORS, HEAT_RING, WORMHOLE_RADIUS } from '../config.ts';
+import type { BodyDef, PackageKind, SymbolName, Vec } from '../sim/types.ts';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -85,8 +85,11 @@ export function drawField(ctx: Ctx, at: Vec, body: BodyDef, pulse: number): void
   ctx.globalAlpha = 1;
 }
 
-export function drawBody(ctx: Ctx, at: Vec, body: BodyDef): void {
+/** `turn` slowly spins flames and swirls, in radians. */
+export function drawBody(ctx: Ctx, at: Vec, body: BodyDef, turn = 0): void {
   const r = BODIES[body.kind].radius;
+  if (body.kind === 'star') return drawStar(ctx, at, body.color, turn);
+  if (body.kind === 'blackhole') return drawBlackHole(ctx, at, body.color, turn);
   ctx.save();
   ctx.translate(at.x, at.y);
 
@@ -147,6 +150,176 @@ export function drawBody(ctx: Ctx, at: Vec, body: BodyDef): void {
   ctx.restore();
 }
 
+/** The spiked edge is the heat ring. Its points face outward and touch the real limit. */
+function drawStar(ctx: Ctx, at: Vec, color: string, turn: number): void {
+  const r = BODIES.star.radius;
+  ctx.save();
+  ctx.translate(at.x, at.y);
+  ctx.rotate(turn);
+  ctx.beginPath();
+  for (let i = 0; i < 48; i++) {
+    const a = (i * Math.PI) / 24;
+    const edge = i % 2 ? HEAT_RING - 12 : HEAT_RING;
+    ctx.lineTo(Math.cos(a) * edge, Math.sin(a) * edge);
+  }
+  ctx.closePath();
+  ctx.fillStyle = COLORS.danger + '38';
+  ctx.fill();
+  ctx.strokeStyle = COLORS.danger;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.rotate(-2 * turn);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 24; i++) {
+    const a = (i * Math.PI) / 12;
+    const edge = i % 2 ? r * 0.94 : r * 1.16;
+    ctx.lineTo(Math.cos(a) * edge, Math.sin(a) * edge);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF38';
+  circle(ctx, 0, 0, r * 0.72);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBlackHole(ctx: Ctx, at: Vec, color: string, turn: number): void {
+  const r = BODIES.blackhole.radius;
+  ctx.save();
+  ctx.translate(at.x, at.y);
+  ctx.rotate(turn * 3);
+  ctx.lineCap = 'round';
+  for (let arm = 0; arm < 3; arm++) {
+    ctx.rotate((Math.PI * 2) / 3);
+    for (let i = 0; i < 3; i++) {
+      ctx.strokeStyle = color + ['E6', '99', '4D'][i];
+      ctx.lineWidth = 7 - i * 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 9 + i * 12, i * 0.35, i * 0.35 + 1.7);
+      ctx.stroke();
+    }
+  }
+  ctx.fillStyle = '#0A0618';
+  circle(ctx, 0, 0, r);
+  ctx.fill();
+  ctx.strokeStyle = COLORS.cream;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Puffs along the edge, so the outline matches the real radius. */
+export function drawCloud(ctx: Ctx, at: Vec, radius: number): void {
+  ctx.save();
+  ctx.translate(at.x, at.y);
+  const puffs = Math.max(8, Math.round(radius / 9));
+  ctx.beginPath();
+  for (let i = 0; i < puffs; i++) {
+    const a = (i * Math.PI * 2) / puffs;
+    const size = radius * (i % 2 ? 0.2 : 0.16);
+    const x = Math.cos(a) * (radius - size);
+    const y = Math.sin(a) * (radius - size);
+    ctx.moveTo(x + size, y);
+    ctx.arc(x, y, size, 0, Math.PI * 2);
+  }
+  ctx.moveTo(radius * 0.86, 0);
+  ctx.arc(0, 0, radius * 0.86, 0, Math.PI * 2);
+  ctx.fillStyle = '#A9C6D8';
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha * 0.4;
+  ctx.fill('nonzero');
+  // Curls tell clouds from gravity fields without color.
+  ctx.globalAlpha = alpha * 0.55;
+  ctx.strokeStyle = '#E4F1F7';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  for (const [x, y] of [[-0.4, -0.25], [0.25, -0.45], [0.35, 0.2], [-0.2, 0.42]]) {
+    ctx.beginPath();
+    ctx.arc(x! * radius, y! * radius, Math.min(16, radius * 0.16), Math.PI * 0.9, Math.PI * 2.2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawAsteroid(ctx: Ctx, at: Vec, radius: number, turn: number): void {
+  ctx.save();
+  ctx.translate(at.x, at.y);
+  ctx.rotate(turn);
+  ctx.beginPath();
+  for (let i = 0; i < 9; i++) {
+    const a = (i * Math.PI * 2) / 9;
+    const r = radius * [1, 0.9, 1, 0.86, 0.98, 0.92, 1, 0.88, 0.96][i]!;
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#9C8FA8';
+  ctx.fill();
+  ctx.strokeStyle = '#D8CCE0';
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.fillStyle = '#2A1E5C50';
+  circle(ctx, -radius * 0.25, -radius * 0.2, radius * 0.24);
+  ctx.fill();
+  circle(ctx, radius * 0.35, radius * 0.3, radius * 0.16);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawCan(ctx: Ctx, at: Vec, fuel: number, bob: number): void {
+  ctx.save();
+  ctx.translate(at.x, at.y + bob);
+  ctx.strokeStyle = COLORS.gold + '70';
+  ctx.lineWidth = 1.5;
+  circle(ctx, 0, 0, CAN_RADIUS);
+  ctx.stroke();
+  ctx.fillStyle = COLORS.gold;
+  ctx.beginPath();
+  ctx.roundRect(-12, -11, 24, 26, 4);
+  ctx.fill();
+  ctx.fillRect(5, -17, 6, 7);
+  ctx.strokeStyle = COLORS.gold;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-8, -15, 9, 6);
+  ctx.fillStyle = COLORS.space;
+  ctx.font = `800 13px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(fuel), 0, 3);
+  ctx.restore();
+}
+
+/** Pairs differ by color and by the number of arms. `open` is false for the mouth just used. */
+export function drawWormhole(ctx: Ctx, at: Vec, pair: number, turn: number, open: boolean): void {
+  const color = ['#8CF0E4', '#FFB3E6'][pair % 2]!;
+  const arms = 2 + pair * 2;
+  const r = WORMHOLE_RADIUS;
+  ctx.save();
+  ctx.translate(at.x, at.y);
+  ctx.globalAlpha *= open ? 1 : 0.45;
+  ctx.fillStyle = '#140C33';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  circle(ctx, 0, 0, r);
+  ctx.fill();
+  ctx.stroke();
+  ctx.rotate(turn * 4);
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  for (let arm = 0; arm < arms; arm++) {
+    ctx.rotate((Math.PI * 2) / arms);
+    ctx.beginPath();
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      ctx.lineTo(Math.cos(t * 2.6) * r * (0.12 + 0.78 * t), Math.sin(t * 2.6) * r * (0.12 + 0.78 * t));
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function drawStation(ctx: Ctx, at: Vec): void {
   ctx.save();
   ctx.translate(at.x, at.y);
@@ -166,7 +339,8 @@ export function drawStation(ctx: Ctx, at: Vec): void {
   ctx.restore();
 }
 
-export function drawPackage(ctx: Ctx, at: Vec, symbol: SymbolName, scale: number, bob: number): void {
+/** `left` is what remains of the time or the ice cream, from 1 to 0. */
+export function drawPackage(ctx: Ctx, at: Vec, symbol: SymbolName, scale: number, bob: number, kind?: PackageKind, left = 1): void {
   ctx.save();
   ctx.translate(at.x, at.y + bob);
   ctx.scale(scale, scale);
@@ -180,7 +354,65 @@ export function drawPackage(ctx: Ctx, at: Vec, symbol: SymbolName, scale: number
   ctx.fillStyle = COLORS.space;
   ctx.fill();
   drawSymbol(ctx, symbol, 0, 1.5, 5.5, SYMBOL_COLORS[symbol]);
+  if (kind) {
+    ctx.translate(17, -15);
+    drawKind(ctx, kind, left);
+  }
   ctx.restore();
+}
+
+/** A round badge: a glass, a clock or an ice cream. */
+export function drawKind(ctx: Ctx, kind: PackageKind, left: number): void {
+  ctx.fillStyle = COLORS.cream;
+  circle(ctx, 0, 0, 11.5);
+  ctx.fill();
+  ctx.fillStyle = COLORS.space;
+  ctx.strokeStyle = COLORS.space;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (kind === 'fragile') {
+    ctx.moveTo(-5, -7);
+    ctx.lineTo(5, -7);
+    ctx.quadraticCurveTo(5, 1, 0, 1);
+    ctx.quadraticCurveTo(-5, 1, -5, -7);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 7);
+    ctx.moveTo(-4, 7);
+    ctx.lineTo(4, 7);
+    ctx.stroke();
+  } else if (kind === 'express') {
+    // The dark slice of the clock is the time that is left.
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, left));
+    ctx.fill();
+    circle(ctx, 0, 0, 8);
+    ctx.stroke();
+  } else {
+    ctx.moveTo(-4.5, 0);
+    ctx.lineTo(4.5, 0);
+    ctx.lineTo(0, 8);
+    ctx.fill();
+    ctx.fillStyle = '#FF8FB1';
+    ctx.beginPath();
+    ctx.arc(0, -1, 5 * Math.sqrt(Math.max(0.05, left)), Math.PI, 0);
+    ctx.fill();
+  }
+}
+
+/** Text that stays readable on any background. */
+export function drawLabel(ctx: Ctx, text: string, x: number, y: number, size: number, color: string): void {
+  ctx.font = `800 ${size}px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 5;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = COLORS.space;
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
 }
 
 /** A tilted card with a little landscape, so it never looks like a package. */
@@ -206,9 +438,12 @@ export function drawPostcard(ctx: Ctx, at: Vec, bob: number): void {
   ctx.restore();
 }
 
-/** `ready` means the matching package is on board. */
-export function drawMailbox(ctx: Ctx, at: Vec, symbol: SymbolName, radius: number, ready: boolean, done: boolean): void {
-  const color = done ? COLORS.mint : SYMBOL_COLORS[symbol];
+/**
+ * `ready` means the matching package is on board. `tooFast` is set while a
+ * fragile package is, and tells whether the ship must slow down first.
+ */
+export function drawMailbox(ctx: Ctx, at: Vec, symbol: SymbolName, radius: number, ready: boolean, done: boolean, tooFast?: boolean): void {
+  const color = done || tooFast === false ? COLORS.mint : tooFast ? COLORS.danger : SYMBOL_COLORS[symbol];
   ctx.save();
   ctx.translate(at.x, at.y);
   ctx.fillStyle = color + (ready ? '3D' : '1A');
@@ -216,7 +451,9 @@ export function drawMailbox(ctx: Ctx, at: Vec, symbol: SymbolName, radius: numbe
   ctx.lineWidth = ready ? 3.5 : 2;
   circle(ctx, 0, 0, radius);
   ctx.fill();
+  if (tooFast) ctx.setLineDash([8, 7]);
   ctx.stroke();
+  ctx.setLineDash([]);
 
   // Post, box with a round top, and a flag that goes up when mail is on its way.
   ctx.fillStyle = COLORS.cream;

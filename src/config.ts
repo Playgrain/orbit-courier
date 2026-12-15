@@ -28,7 +28,10 @@ export const BODIES = {
   small: { radius: 28, strength: 400_000, field: 170 },
   planet: { radius: 45, strength: 1_120_000, field: 270 },
   giant: { radius: 75, strength: 3_200_000, field: 450 },
+  star: { radius: 90, strength: 4_800_000, field: 600 },
+  blackhole: { radius: 30, strength: 9_600_000, field: 650 },
 } as const;
+export const HEAT_RING = 150; // u from a star's center, the ship burns inside
 
 // --- Ship and objects ---
 export const SHIP_RADIUS = 8; // u, for solid collisions
@@ -36,6 +39,11 @@ export const PICKUP_RADIUS = 24; // u, from ship center to package center
 export const MAILBOX_RADIUS = 28; // u, from ship center to mailbox center
 export const LOST_MARGIN = 200; // u outside the playfield
 export const LOST_SECONDS = 3; // s beyond the margin before the flight fails
+export const FRAGILE_SPEED = 90; // u/s relative to the mailbox, fragile packages need less
+export const CLOUD_DRAG = 0.6; // share of the speed lost per second inside a gas cloud
+export const ICE_MELT = 0.4; // share of an ice cream melted per second at a star's center, none at the field edge
+export const CAN_RADIUS = 24; // u, from ship center to fuel can center
+export const WORMHOLE_RADIUS = 26; // u, from ship center to the center of a mouth
 export const STUCK_SECONDS = 10; // s without progress and fuel before suggesting a rewind
 
 export const ASSIST_SHOWN = 8; // u/s a moving planet must add or take before a label shows it

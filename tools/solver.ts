@@ -3,7 +3,7 @@ import { FIELD_H, FIELD_W, MAX_BURN, MIN_AIM } from '../src/config.ts';
 import { burnCost, legalBurn } from '../src/sim/burn.ts';
 import { positionAt, type Level } from '../src/sim/level.ts';
 import { replay } from '../src/sim/replay.ts';
-import { applyBurn, cloneState, initialState, step } from '../src/sim/step.ts';
+import { applyBurn, canBurn, cloneState, initialState, step } from '../src/sim/step.ts';
 import type { Burn, SimState, Vec } from '../src/sim/types.ts';
 
 export interface Win {
@@ -76,7 +76,8 @@ function candidates(level: Level, state: SimState, launches: number, postcard: b
   for (let a = 0; a < 360; a += turn) for (const p of powers) if (p <= state.fuel) burns.push(polar(a, p));
   // Fly straight at everything still needed, at a few speeds.
   if (!launch) {
-    for (const target of targets(level, state, postcard)) {
+    const helpers = [...level.cans.filter((_, i) => !state.cans[i]), ...level.mouths].map((p) => positionAt(p, state.tick));
+    for (const target of [...targets(level, state, postcard), ...helpers]) {
       const dx = target.x - state.x;
       const dy = target.y - state.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -110,11 +111,13 @@ function coast(level: Level, node: Node, burn: Vec, options: SearchOptions, wins
     if (state.x < -OUTSIDE || state.y < -OUTSIDE || state.x > FIELD_W + OUTSIDE || state.y > FIELD_H + OUTSIDE) return;
     const now = progressOf(state, options.postcard);
     if (state.status !== 'flying') break;
-    if (state.fuel < MIN_AIM || (now === progress && state.tick % SAMPLE_TICKS !== 0)) continue;
+    if (state.fuel < MIN_AIM || !canBurn(level, state) || (now === progress && state.tick % SAMPLE_TICKS !== 0)) continue;
     progress = now;
     const key = [
       state.packages.map((p) => p[0]).join(''),
       state.postcard,
+      state.cans,
+      Math.round(Math.min(...state.ice) * 5),
       Math.round(state.x / 50),
       Math.round(state.y / 50),
       Math.round(state.vx / 50),
@@ -130,6 +133,7 @@ function coast(level: Level, node: Node, burn: Vec, options: SearchOptions, wins
 
 function progressOf(state: SimState, postcard: boolean): number {
   let n = postcard && state.postcard ? 1 : 0;
+  for (const taken of state.cans) if (taken) n += 0.5;
   for (const p of state.packages) n += p === 'delivered' ? 2 : p === 'carried' ? 1 : 0;
   return n;
 }
@@ -166,7 +170,8 @@ function select(level: Level, nodes: Node[], options: SearchOptions): Node[] {
 
 /** Whether anything in the level moves. */
 export function moves(level: Level): boolean {
-  const paths = [level.station, level.postcard, ...level.packages, ...level.mailboxes, ...level.bodies.map((b) => b.path)];
+  const discs = [...level.clouds, ...level.asteroids].map((d) => d.path);
+  const paths = [...discs, ...level.cans, ...level.mouths, level.station, level.postcard, ...level.packages, ...level.mailboxes, ...level.bodies.map((b) => b.path)];
   return paths.some((p) => !p.still);
 }
 
@@ -247,6 +252,31 @@ export function improve(level: Level, start: Win, postcard: boolean, score: (w: 
     }
   }
   return best;
+}
+
+/** Other wins found by wandering away from known ones, sometimes with one more burn. */
+export function vary(level: Level, wins: Win[], count: number, maxTicks: number): Win[] {
+  const random = makeRandom(777);
+  const pool = [...wins];
+  const most = level.def.maxBurns ?? Infinity;
+  for (let i = 0; i < count * 40 && pool.length < count; i++) {
+    const from = pool[Math.floor(random() * pool.length)]!.burns;
+    const size = 2 + 40 * random();
+    const burns = from.map((b) => {
+      if (random() < 0.5) return b;
+      const legal = legalBurn(b.dx + (random() - 0.5) * size, b.dy + (random() - 0.5) * size, MAX_BURN);
+      return { tick: b.tick, dx: legal?.x ?? 0, dy: legal?.y ?? 0 };
+    });
+    if (random() < 0.5 && burns.length < Math.min(4, most)) {
+      const legal = legalBurn((random() - 0.5) * 80, (random() - 0.5) * 80, MAX_BURN);
+      if (legal) burns.push({ tick: Math.round(from[0]!.tick + 100 + random() * maxTicks * 0.8), dx: legal.x, dy: legal.y });
+      burns.sort((a, b) => a.tick - b.tick);
+    }
+    if (burns.some((b, n) => burnCost(legalBurn(b.dx, b.dy, MAX_BURN) ?? { x: 0, y: 0 }) < MIN_AIM || (n > 0 && b.tick <= burns[n - 1]!.tick))) continue;
+    const win = tryFlight(level, burns);
+    if (win && win.ticks - burns[0]!.tick <= maxTicks) pool.push(win);
+  }
+  return pool;
 }
 
 function range(from: number, to: number, by: number): number[] {

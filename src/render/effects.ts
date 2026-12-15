@@ -67,6 +67,17 @@ export class Effects {
     this.labels.push({ x: at.x, y: at.y - 26, text, age: 0 });
   }
 
+  /** A swirl at both ends of a wormhole. */
+  wormhole(from: Vec, to: Vec): void {
+    for (const at of [from, to]) {
+      for (let i = 0; i < 14; i++) this.add('spark', at, (i / 14) * Math.PI * 2, 130, 4, 0.5, '#8CF0E4');
+    }
+  }
+
+  note(at: Vec, text: string): void {
+    this.labels.push({ x: at.x, y: at.y - 40, text, age: 0 });
+  }
+
   crash(at: Vec, velocity: Vec): void {
     for (let i = 0; i < 12; i++) {
       const angle = Math.random() * Math.PI * 2;

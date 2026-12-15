@@ -1,6 +1,6 @@
 import { COLORS, FIELD_H, FIELD_W, MAILBOX_RADIUS, TRAIL_TICKS } from '../config.ts';
 import type { Flight } from '../flight.ts';
-import { drawBody, drawField, drawMailbox, drawShip, drawStation } from '../render/shapes.ts';
+import { drawAsteroid, drawBody, drawCloud, drawField, drawMailbox, drawShip, drawStation, drawWormhole } from '../render/shapes.ts';
 import { positionAt } from '../sim/level.ts';
 
 const SECONDS = 2.5; // length of the quick replay
@@ -46,6 +46,9 @@ export class FlightPicture {
     ctx.fillRect(0, 0, FIELD_W, FIELD_H);
     const tick = launch + count * TRAIL_TICKS;
     for (const b of level.bodies) drawField(ctx, positionAt(b.path, tick), b.def, 0.5);
+    for (const c of level.clouds) drawCloud(ctx, positionAt(c.path, tick), c.radius);
+    for (const a of level.asteroids) drawAsteroid(ctx, positionAt(a.path, tick), a.radius, 0);
+    level.mouths.forEach((path, i) => drawWormhole(ctx, positionAt(path, tick), i >> 1, 0, true));
     for (const b of level.bodies) drawBody(ctx, positionAt(b.path, tick), b.def);
     drawStation(ctx, positionAt(level.station, tick));
     level.mailboxes.forEach((path, i) => {
@@ -55,7 +58,7 @@ export class FlightPicture {
     ctx.lineWidth = 11;
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    for (const p of trail.slice(0, count)) ctx.lineTo(p.x, p.y);
+    for (const p of trail.slice(0, count)) if (p.jump) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
     ctx.stroke();
     const tip = trail[Math.min(count, trail.length) - 1];
     const before = trail[Math.min(count, trail.length) - 2];

@@ -187,13 +187,13 @@ export class Hud {
 
   setLevel(def: LevelDef): void {
     this.name.textContent = `${def.id}  ${def.name}`;
-    this.fuelTarget.style.left = `${(100 * def.thrifty) / def.fuel}%`;
+    this.fuelTarget.style.left = `${(100 * def.thrifty) / fuelRoom(def)}%`;
   }
 
   update(flight: Flight, burn: Vec | null, fast: boolean): void {
     const { state, level } = flight;
     const cost = burn ? burnCost(burn) : 0;
-    const total = level.def.fuel;
+    const total = fuelRoom(level.def);
     const share = (n: number) => `${(100 * n) / total}%`;
     this.fuelLeft.style.width = share(state.fuel - cost);
     this.fuelCost.style.left = share(state.fuel - cost);
@@ -202,7 +202,11 @@ export class Hud {
 
     const left = state.packages.filter((p) => p !== 'delivered').length;
     const parcels = left === 0 ? 'All delivered' : left === 1 ? '1 parcel to deliver' : `${left} parcels to deliver`;
-    this.parcels.textContent = state.postcard ? `${parcels}, postcard found` : parcels;
+    const notes = [parcels];
+    if (state.postcard) notes.push('postcard found');
+    const { maxBurns } = level.def;
+    if (maxBurns) notes.push(`${maxBurns - state.burns} of ${maxBurns} ${maxBurns === 1 ? 'burn' : 'burns'} left`);
+    this.parcels.textContent = notes.join(', ');
     this.fastButton.classList.toggle('on', fast);
     if (this.shownFrozen !== flight.frozen) {
       this.shownFrozen = flight.frozen;
@@ -338,6 +342,11 @@ export class Hud {
     b.title = label;
     return b;
   }
+}
+
+/** The bar has room for everything in the fuel cans as well. */
+function fuelRoom(def: LevelDef): number {
+  return def.fuel + (def.cans ?? []).reduce((sum, c) => sum + c.fuel, 0);
 }
 
 function svg(name: keyof typeof ICONS): string {

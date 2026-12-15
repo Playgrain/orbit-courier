@@ -1,15 +1,17 @@
 // Development-only level editor, toggled with ` or F2. Not in the production build.
-import { BODIES, FIELD_H, FIELD_W } from '../config.ts';
+import { BODIES, CAN_RADIUS, FIELD_H, FIELD_W, WORMHOLE_RADIUS } from '../config.ts';
 import type { Game } from '../game.ts';
 import { validateLevel } from '../levels/validate.ts';
 import type { View } from '../render/view.ts';
 import { positionAt, prepareLevel } from '../sim/level.ts';
-import type { BodyDef, LevelDef, Place, SymbolName, Vec } from '../sim/types.ts';
+import type { BodyDef, LevelDef, PackageDef, Place, SymbolName, Vec } from '../sim/types.ts';
 import { levelSource } from './source.ts';
 import './editor.css';
 
 type Draft = { -readonly [K in keyof LevelDef]: LevelDef[K] };
 type Holder = { at: Place };
+/** Lists of objects that only some levels have. */
+type Extra = 'clouds' | 'asteroids' | 'cans' | 'wormholes';
 
 interface Item {
   label: string;
@@ -18,6 +20,9 @@ interface Item {
   radius: number;
   body?: BodyDef;
   symbolOf?: { symbol: SymbolName };
+  parcel?: PackageDef;
+  /** A number of its own, such as a radius or an amount of fuel. */
+  size?: { name: string; get: () => number; set: (v: number) => void };
   remove?: () => void;
 }
 
@@ -58,9 +63,53 @@ export function startEditor(game: Game, view: View): void {
       body: b,
       remove: () => (draft.bodies = draft.bodies.filter((x) => x !== b)),
     })),
-    ...draft.packages.map((p) => ({ label: `Package ${p.symbol}`, holder: p, radius: 24, symbolOf: p, remove: () => removePair(p.symbol) })),
+    ...draft.packages.map((p) => ({ label: `Package ${p.symbol}`, holder: p, radius: 24, symbolOf: p, parcel: p, remove: () => removePair(p.symbol) })),
     ...draft.mailboxes.map((m) => ({ label: `Mailbox ${m.symbol}`, holder: m, radius: 28, symbolOf: m, remove: () => removePair(m.symbol) })),
+    ...(draft.clouds ?? []).map((c, i) => disc(`Cloud ${i + 1}`, c, 'clouds')),
+    ...(draft.asteroids ?? []).map((a, i) => disc(`Asteroid ${i + 1}`, a, 'asteroids')),
+    ...(draft.cans ?? []).map((c, i) => ({
+      label: `Fuel can ${i + 1}`,
+      holder: c,
+      radius: CAN_RADIUS,
+      size: { name: 'Fuel inside', get: () => c.fuel, set: (v: number) => void (c.fuel = v) },
+      remove: () => removeExtra('cans', c),
+    })),
+    ...(draft.wormholes ?? []).flatMap((w, i) =>
+      (['a', 'b'] as const).map((end) => ({
+        label: `Wormhole ${i + 1}${end}`,
+        holder: {
+          get at() {
+            return w[end];
+          },
+          set at(place: Place) {
+            w[end] = place;
+          },
+        },
+        radius: WORMHOLE_RADIUS,
+        remove: () => removeExtra('wormholes', w),
+      })),
+    ),
   ];
+
+  const disc = (label: string, d: { at: Place; radius: number }, list: Extra): Item => ({
+    label,
+    holder: d,
+    radius: d.radius,
+    size: { name: 'Size', get: () => d.radius, set: (v) => void (d.radius = v) },
+    remove: () => removeExtra(list, d),
+  });
+
+  const removeExtra = (list: Extra, thing: object) => {
+    const left = (draft[list] as object[]).filter((x) => x !== thing);
+    if (left.length > 0) Object.assign(draft, { [list]: left });
+    else delete draft[list];
+  };
+
+  const addExtra = (list: Extra, thing: object) => {
+    Object.assign(draft, { [list]: [...(draft[list] ?? []), thing] });
+    selected = items().length - 1;
+    changed();
+  };
 
   const removePair = (symbol: SymbolName) => {
     draft.packages = draft.packages.filter((p) => p.symbol !== symbol);
@@ -225,7 +274,19 @@ export function startEditor(game: Game, view: View): void {
     });
 
     const own: HTMLElement[] = [];
-    const { body, symbolOf } = item;
+    const { body, symbolOf, parcel, size } = item;
+    if (size) own.push(input(size.name, size.get(), (v) => size.set(Number(v)), 'number'));
+    if (parcel) {
+      own.push(
+        choice('Contents', parcel.kind ?? 'standard', ['standard', 'fragile', 'express', 'icecream'], (v) => {
+          if (v === 'standard') delete parcel.kind;
+          else parcel.kind = v;
+          if (v === 'express') parcel.seconds = 15;
+          else delete parcel.seconds;
+        }),
+      );
+      if (parcel.seconds !== undefined) own.push(input('Seconds', parcel.seconds, (v) => (parcel.seconds = Number(v)), 'number'));
+    }
     if (body) {
       own.push(
         input('Id', body.id, (v) => (body.id = v)),
@@ -296,6 +357,10 @@ export function startEditor(game: Game, view: View): void {
         selected = 1 + draft.bodies.length + draft.packages.length;
         changed();
       }),
+      button('Gas cloud', () => addExtra('clouds', { at: { x: 800, y: 300 }, radius: 100 })),
+      button('Asteroid', () => addExtra('asteroids', { at: { x: 800, y: 300 }, radius: 20 })),
+      button('Fuel can', () => addExtra('cans', { at: { x: 800, y: 300 }, fuel: 50 })),
+      button('Wormhole pair', () => addExtra('wormholes', { a: { x: 600, y: 300 }, b: { x: 1000, y: 300 } })),
       title(found.length ? 'Problems' : 'No problems found'),
       problems,
       copy,

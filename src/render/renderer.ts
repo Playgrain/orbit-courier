@@ -1,11 +1,27 @@
-import { COLORS, MAILBOX_RADIUS, PREDICT_SECONDS, PREDICT_SECONDS_CH1, TICKS_PER_SECOND } from '../config.ts';
+import { COLORS, FRAGILE_SPEED, MAILBOX_RADIUS, PREDICT_SECONDS, PREDICT_SECONDS_CH1, TICKS_PER_SECOND } from '../config.ts';
 import type { Flight, TrailPoint } from '../flight.ts';
 import { burnCost } from '../sim/burn.ts';
 import { positionAt, type Level } from '../sim/level.ts';
+import { secondsLeft, speedAgainst } from '../sim/step.ts';
 import { predict, type Prediction } from '../sim/predict.ts';
-import type { Vec } from '../sim/types.ts';
+import type { SimState, Vec } from '../sim/types.ts';
 import type { Effects } from './effects.ts';
-import { circle, drawBody, drawField, drawMailbox, drawPackage, drawPostcard, drawShip, drawStation, FONT } from './shapes.ts';
+import {
+  circle,
+  drawAsteroid,
+  drawBody,
+  drawCan,
+  drawCloud,
+  drawField,
+  drawLabel,
+  drawMailbox,
+  drawPackage,
+  drawPostcard,
+  drawShip,
+  drawStation,
+  drawWormhole,
+  FONT,
+} from './shapes.ts';
 import { View } from './view.ts';
 
 export interface Frame {
@@ -33,6 +49,8 @@ export class Renderer {
   private kick = 0;
   private pulse = 0;
   private shipWasVisible = false;
+  /** Radians. Flames, rocks and swirls turn while time runs. */
+  private turn = 0;
 
   constructor(canvas: HTMLCanvasElement, effects: Effects) {
     const ctx = canvas.getContext('2d', { alpha: false });
@@ -58,7 +76,10 @@ export class Renderer {
     const { level, state } = flight;
     const reduced = effects.reducedMotion;
     const moving = !flight.frozen && !flight.ended;
-    if (moving && !reduced) this.pulse = (this.pulse + frame.dt * 0.22) % 1;
+    if (moving && !reduced) {
+      this.pulse = (this.pulse + frame.dt * 0.22) % 1;
+      this.turn += frame.dt * 0.15;
+    }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.backdrop, 0, 0);
@@ -75,6 +96,8 @@ export class Renderer {
 
     this.drawOrbits(level, blended);
     for (const body of level.bodies) drawField(ctx, blended(body.path), body.def, reduced ? 0.5 : this.pulse);
+    for (const cloud of level.clouds) drawCloud(ctx, blended(cloud.path), cloud.radius);
+    for (let i = 0; i < level.mouths.length; i += 2) this.drawTunnel(blended(level.mouths[i]!), blended(level.mouths[i + 1]!));
 
     flight.attempts.forEach((trail, i) => {
       this.drawOldTrail(trail, 0.12 + 0.06 * (i + 3 - flight.attempts.length));
@@ -88,17 +111,35 @@ export class Renderer {
     level.mailboxes.forEach((path, i) => {
       const states = state.packages.filter((_, p) => level.mailboxOf[p] === i);
       const done = states.every((s) => s === 'delivered');
-      drawMailbox(ctx, blended(path), level.def.mailboxes[i]!.symbol, MAILBOX_RADIUS, states.includes('carried'), done);
+      const at = blended(path);
+      const mine = level.def.packages.findIndex((_, p) => level.mailboxOf[p] === i);
+      const fragile = level.def.packages[mine]?.kind === 'fragile' && !done;
+      const speed = speedAgainst(path, state);
+      const tooFast = fragile && states.includes('carried') ? speed >= FRAGILE_SPEED : undefined;
+      drawMailbox(ctx, at, level.def.mailboxes[i]!.symbol, MAILBOX_RADIUS, states.includes('carried'), done, tooFast);
+      if (fragile) {
+        const text = tooFast === undefined ? `under ${FRAGILE_SPEED}` : `${Math.floor(speed)} / ${FRAGILE_SPEED}`;
+        drawLabel(ctx, text, at.x, at.y + MAILBOX_RADIUS + 15, 17, tooFast ? COLORS.danger : tooFast === false ? COLORS.mint : COLORS.cream);
+      }
+      if (level.def.packages[mine]?.kind === 'express' && !done) this.drawClock(level, state, mine, at, MAILBOX_RADIUS + 15);
+    });
+    level.mouths.forEach((path, i) => drawWormhole(ctx, blended(path), i >> 1, this.turn, state.mouth !== i));
+    level.cans.forEach((path, i) => {
+      if (!state.cans[i]) drawCan(ctx, blended(path), level.def.cans![i]!.fuel, reduced ? 0 : Math.sin(frame.time * 2 + i) * 2);
     });
     level.packages.forEach((path, i) => {
       if (state.packages[i] !== 'waiting') return;
       const bob = reduced ? 0 : Math.sin(frame.time * 2.2 + i) * 2.5;
-      drawPackage(ctx, blended(path), level.def.packages[i]!.symbol, 1, bob);
+      const { symbol, kind } = level.def.packages[i]!;
+      const at = blended(path);
+      drawPackage(ctx, at, symbol, 1, bob, kind, this.amountLeft(level, state, i));
+      if (kind === 'express') this.drawClock(level, state, i, at, 31);
     });
     if (!state.postcard) {
       drawPostcard(ctx, blended(level.postcard), reduced ? 0 : Math.sin(frame.time * 1.7) * 2.5);
     }
-    for (const body of level.bodies) drawBody(ctx, blended(body.path), body.def);
+    level.asteroids.forEach((rock, i) => drawAsteroid(ctx, blended(rock.path), rock.radius, i * 2 + this.turn * (i % 2 ? 3 : -3)));
+    for (const body of level.bodies) drawBody(ctx, blended(body.path), body.def, this.turn);
 
     const ship = flight.frozen
       ? { x: state.x, y: state.y }
@@ -141,15 +182,55 @@ export class Renderer {
     drawShip(this.ctx, { ...ship, angle: this.angle, stretch: 1 + bounce, flame: this.kick });
   }
 
+  /** What remains of an express package's time or of an ice cream, 1 to 0. */
+  private amountLeft(level: Level, state: SimState, i: number): number {
+    const { kind, seconds } = level.def.packages[i]!;
+    return kind === 'express' ? secondsLeft(level, state, i) / seconds! : state.ice[i]!;
+  }
+
+  private drawClock(level: Level, state: SimState, i: number, at: Vec, below: number): void {
+    const left = secondsLeft(level, state, i);
+    drawLabel(this.ctx, `${left.toFixed(1)} s`, at.x, at.y + below, 17, left < 3 ? COLORS.danger : COLORS.gold);
+  }
+
+  /** A faint dotted line between the two mouths of a wormhole. */
+  private drawTunnel(a: Vec, b: Vec): void {
+    const { ctx } = this;
+    ctx.strokeStyle = COLORS.cream + '30';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([2, 14]);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  /** How much ice cream is left, below the rocket. */
+  private drawMelt(left: number, ship: Vec, row: number): void {
+    const { ctx } = this;
+    const y = ship.y + 27 + row * 11;
+    ctx.fillStyle = COLORS.space;
+    ctx.fillRect(ship.x - 24, y, 48, 9);
+    ctx.fillStyle = left < 0.35 ? COLORS.danger : '#FF8FB1';
+    ctx.fillRect(ship.x - 22, y + 2, 44 * Math.max(0, left), 5);
+    ctx.strokeStyle = COLORS.cream;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(ship.x - 24, y, 48, 9);
+  }
+
   /** Small parcels follow the rocket while on board. */
   private drawCarried(flight: Flight, ship: Vec): void {
     const { def } = flight.level;
     let slot = 1;
+    let meters = 0;
     flight.state.packages.forEach((s, i) => {
       if (s !== 'carried') return;
       const back = 18 + slot * 12;
       const at = { x: ship.x - Math.cos(this.angle) * back, y: ship.y - Math.sin(this.angle) * back };
-      drawPackage(this.ctx, at, def.packages[i]!.symbol, 0.5, 0);
+      const { symbol, kind } = def.packages[i]!;
+      drawPackage(this.ctx, at, symbol, 0.5, 0, kind, this.amountLeft(flight.level, flight.state, i));
+      if (kind === 'icecream') this.drawMelt(flight.state.ice[i]!, ship, meters++);
       slot += 1;
     });
   }
@@ -161,6 +242,7 @@ export class Renderer {
     for (let i = 1; i <= trail.length; i++) {
       const a = trail[i - 1]!;
       const b = trail[i] ?? ship;
+      if (trail[i]?.jump) continue;
       // Fades to a solid color, because see-through pieces would show their overlaps.
       const fresh = Math.max(0, 1 - (trail.length - i) / 260);
       ctx.strokeStyle = `rgb(${142 + 113 * fresh} ${132 + 111 * fresh} ${168 + 52 * fresh})`;
@@ -178,7 +260,7 @@ export class Renderer {
     ctx.strokeStyle = COLORS.cream;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    for (const p of trail) ctx.lineTo(p.x, p.y);
+    for (const p of trail) if (p.jump) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
@@ -195,7 +277,8 @@ export class Renderer {
       ctx.stroke();
     };
     for (const body of level.bodies) orbit(body.path, body.def.color + '55');
-    for (const path of [...level.mailboxes, ...level.packages, level.postcard, level.station]) orbit(path, COLORS.cream + '20');
+    const rest = [...level.mailboxes, ...level.packages, ...level.cans, ...level.mouths, level.postcard, level.station];
+    for (const path of [...rest, ...level.asteroids.map((a) => a.path), ...level.clouds.map((c) => c.path)]) orbit(path, COLORS.cream + '20');
   }
 
   /** Where moving bodies and mailboxes will be when the prediction ends. */
@@ -204,6 +287,9 @@ export class Renderer {
     this.ctx.globalAlpha = 0.25;
     for (const body of level.bodies) {
       if (!body.path.still) drawBody(this.ctx, positionAt(body.path, prediction.end.tick), body.def);
+    }
+    for (const rock of level.asteroids) {
+      if (!rock.path.still) drawAsteroid(this.ctx, positionAt(rock.path, prediction.end.tick), rock.radius, 0);
     }
     level.mailboxes.forEach((path, i) => {
       if (path.still) return;
@@ -228,10 +314,12 @@ export class Renderer {
     });
     ctx.globalAlpha = aiming ? 1 : 0.6;
     for (const e of prediction.events) {
-      if (e.type === 'won' || e.type === 'lost') continue;
+      if (e.type === 'won' || e.type === 'lost' || e.type === 'wormhole') continue;
       ctx.lineWidth = 3.5;
       ctx.lineCap = 'round';
-      if (e.type === 'crash') {
+      if (e.type === 'tooFast') {
+        drawLabel(ctx, 'too fast', e.x, e.y - 24, 17, COLORS.danger);
+      } else if (e.type === 'crash' || e.type === 'spoiled') {
         ctx.strokeStyle = COLORS.danger;
         ctx.beginPath();
         ctx.moveTo(e.x - 9, e.y - 9);
@@ -239,8 +327,8 @@ export class Renderer {
         ctx.moveTo(e.x + 9, e.y - 9);
         ctx.lineTo(e.x - 9, e.y + 9);
         ctx.stroke();
-      } else if (e.type === 'pickup' || e.type === 'postcard') {
-        ctx.strokeStyle = e.type === 'pickup' ? COLORS.gold : COLORS.cream;
+      } else if (e.type === 'pickup' || e.type === 'postcard' || e.type === 'can') {
+        ctx.strokeStyle = e.type === 'postcard' ? COLORS.cream : COLORS.gold;
         circle(ctx, e.x, e.y, 8);
         ctx.stroke();
       } else {

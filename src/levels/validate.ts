@@ -1,4 +1,4 @@
-import { BODIES, BURN_STEP, FIELD_H, FIELD_W, MAILBOX_RADIUS, PICKUP_RADIUS, SHIP_RADIUS } from '../config.ts';
+import { BODIES, BURN_STEP, CAN_RADIUS, FIELD_H, FIELD_W, HEAT_RING, MAILBOX_RADIUS, PICKUP_RADIUS, SHIP_RADIUS, WORMHOLE_RADIUS } from '../config.ts';
 import { positionAt, prepareLevel, type Level } from '../sim/level.ts';
 import type { LevelDef, Vec } from '../sim/types.ts';
 
@@ -18,7 +18,17 @@ export function validateLevel(def: LevelDef): string[] {
   check(def.name.trim() !== '', 'name is empty');
   check(def.slip.trim() !== '', 'order slip is empty');
   check(def.fuel >= 50 && def.fuel <= 600, 'fuel should be 50 to 600');
-  check(def.thrifty > 0 && def.thrifty < def.fuel, 'thrifty target must be between 0 and the fuel');
+  check(def.maxBurns === undefined || (Number.isInteger(def.maxBurns) && def.maxBurns >= 1), 'maxBurns must be a whole number from 1');
+  const cans = def.cans ?? [];
+  const most = def.fuel + cans.reduce((sum, c) => sum + c.fuel, 0);
+  for (const c of cans) check(c.fuel >= 10 && c.fuel <= 150, 'a fuel can should hold 10 to 150');
+  for (const c of def.clouds ?? []) check(c.radius >= 40 && c.radius <= 260, 'a cloud radius should be 40 to 260');
+  for (const a of def.asteroids ?? []) check(a.radius >= 8 && a.radius <= 60, 'an asteroid radius should be 8 to 60');
+  for (const p of def.packages) {
+    check((p.kind === 'express') === (p.seconds !== undefined), `package "${p.symbol}": express, and only express, needs seconds`);
+    check(p.seconds === undefined || (p.seconds >= 3 && p.seconds <= 60), `package "${p.symbol}": seconds should be 3 to 60`);
+  }
+  check(def.thrifty > 0 && def.thrifty < most, 'thrifty target must be between 0 and the fuel');
   check(def.packages.length > 0, 'there are no packages');
 
   const unique = (what: string, values: string[]) =>
@@ -45,22 +55,33 @@ export function validateLevel(def: LevelDef): string[] {
     { name: 'station', path: level.station, radius: SHIP_RADIUS + 4 },
     { name: 'postcard', path: level.postcard, radius: PICKUP_RADIUS - 4 },
     ...level.packages.map((path, i) => ({ name: `package "${def.packages[i]!.symbol}"`, path, radius: PICKUP_RADIUS - 4 })),
+    ...level.cans.map((path, i) => ({ name: `fuel can ${i + 1}`, path, radius: CAN_RADIUS - 4 })),
+    ...level.mouths.map((path, i) => ({ name: `wormhole ${Math.floor(i / 2) + 1}${i % 2 ? 'b' : 'a'}`, path, radius: WORMHOLE_RADIUS })),
     ...level.mailboxes.map((path, i) => ({ name: `mailbox "${def.mailboxes[i]!.symbol}"`, path, radius: MAILBOX_RADIUS - 4 })),
   ];
-  const moves = [...things.map((t) => t.path), ...level.bodies.map((b) => b.path)].some((p) => !p.still);
+  const solids = [
+    ...level.bodies.map((b) => ({ path: b.path, radius: b.def.kind === 'star' ? HEAT_RING : b.radius, id: `body "${b.def.id}"` })),
+    ...level.asteroids.map((a, i) => ({ path: a.path, radius: a.radius, id: `asteroid ${i + 1}` })),
+  ];
+  const moves = [...things, ...solids].map((t) => t.path).some((p) => !p.still);
   for (let tick = 0; tick <= (moves ? CHECK_SECONDS * 120 : 0); tick += 30) {
-    const bodies = level.bodies.map((b) => ({ ...positionAt(b.path, tick), radius: b.radius, id: b.def.id }));
+    const bodies = solids.map((b) => ({ ...positionAt(b.path, tick), radius: b.radius, id: b.id }));
     for (const t of things) {
       const at = positionAt(t.path, tick);
       if (at.x < EDGE || at.y < EDGE || at.x > FIELD_W - EDGE || at.y > FIELD_H - EDGE) {
         found.add(`${t.name} leaves the playfield`);
       }
-      for (const b of bodies) if (distance(at, b) < b.radius + t.radius) found.add(`${t.name} touches body "${b.id}"`);
+      for (const b of bodies) if (distance(at, b) < b.radius + t.radius) found.add(`${t.name} touches ${b.id}`);
+    }
+    // A mouth next to a goal would swallow the ship first.
+    const spots = things.map((t) => ({ name: t.name, at: positionAt(t.path, tick) }));
+    for (const mouth of spots.filter((s) => s.name.startsWith('wormhole'))) {
+      for (const s of spots) if (s !== mouth && distance(s.at, mouth.at) < 56) found.add(`${s.name} is too close to ${mouth.name}`);
     }
     bodies.forEach((a, i) => {
-      if (a.x < 0 || a.y < 0 || a.x > FIELD_W || a.y > FIELD_H) found.add(`body "${a.id}" leaves the playfield`);
+      if (a.x < 0 || a.y < 0 || a.x > FIELD_W || a.y > FIELD_H) found.add(`${a.id} leaves the playfield`);
       for (const b of bodies.slice(i + 1)) {
-        if (distance(a, b) < a.radius + b.radius) found.add(`bodies "${a.id}" and "${b.id}" collide`);
+        if (distance(a, b) < a.radius + b.radius) found.add(`${a.id} and ${b.id} collide`);
       }
     });
   }
