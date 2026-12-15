@@ -3,6 +3,7 @@ import { Flight } from '../src/flight.ts';
 import { burnCost, legalBurn } from '../src/sim/burn.ts';
 import { predict } from '../src/sim/predict.ts';
 import { replay } from '../src/sim/replay.ts';
+import { earnedStamps } from '../src/sim/stamps.ts';
 import { applyBurn, initialState, step } from '../src/sim/step.ts';
 import type { SimEvent } from '../src/sim/types.ts';
 import { planet, testLevel } from './helpers.ts';
@@ -55,6 +56,28 @@ describe('packages', () => {
     expect(end.status).toBe('lost');
     // 400 u at 200 u/s is 2 s, then 3 s outside.
     expect(Math.abs(end.tick - 600)).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('stamps', () => {
+  const route = {
+    packages: [{ symbol: 'heart' as const, at: { x: 500, y: 450 } }],
+    mailboxes: [{ symbol: 'heart' as const, at: { x: 800, y: 450 } }],
+    postcard: { x: 650, y: 470 },
+  };
+  const fly = (changes: object, dx = 100) => {
+    const level = testLevel({ ...route, ...changes });
+    return earnedStamps(level.def, replay(level, [{ tick: 0, dx, dy: 0 }], 2000));
+  };
+
+  it('are earned for delivering, for fuel left and for the postcard', () => {
+    expect(fly({ thrifty: 300 })).toEqual(['delivered', 'thrifty', 'scenic']);
+    expect(fly({ thrifty: 301 })).toEqual(['delivered', 'scenic']);
+    expect(fly({ thrifty: 301, postcard: { x: 650, y: 600 } })).toEqual(['delivered']);
+  });
+
+  it('are not earned without delivering', () => {
+    expect(fly({ thrifty: 1 }, -100)).toEqual([]);
   });
 });
 

@@ -31,6 +31,7 @@ export function initialState(level: Level): SimState {
     fuel: level.def.fuel,
     burns: 0,
     packages: level.def.packages.map(() => 'waiting'),
+    postcard: false,
     outTicks: 0,
     progressTick: 0,
   };
@@ -129,6 +130,11 @@ export function step(level: Level, state: SimState, events?: SimEvent[]): void {
   });
 
   // Anything reached before the crash still counts.
+  if (!state.postcard && entry(level.postcard, PICKUP_RADIUS) < crashTime) {
+    state.postcard = true;
+    state.progressTick = t1;
+    events?.push({ type: 'postcard', tick: t1, x: to.x, y: to.y });
+  }
   for (let i = 0; i < state.packages.length; i++) {
     if (state.packages[i] === 'waiting' && entry(level.packages[i]!, PICKUP_RADIUS) < crashTime) {
       state.packages[i] = 'carried';

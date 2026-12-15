@@ -56,6 +56,8 @@ export interface Tip {
   until: 'launch' | 'pickup' | 'secondBurn' | 'win';
 }
 
+export type StampName = 'delivered' | 'thrifty' | 'scenic';
+
 export interface LevelDef {
   id: string;
   /** Raise this whenever a change could alter a stored flight. */
@@ -68,8 +70,13 @@ export interface LevelDef {
   bodies: BodyDef[];
   packages: PackageDef[];
   mailboxes: MailboxDef[];
+  /** An optional extra. Collecting it and winning earns the Scenic stamp. */
+  postcard: Place;
   tips: Tip[];
-  solutions: { delivered: Burn[] };
+  /** Fuel that must be left for the Thrifty stamp. */
+  thrifty: number;
+  /** A working flight for each stamp, replayed by the tests. Written by `npm run solve`. */
+  solutions: Record<StampName, Burn[]>;
 }
 
 // --- Simulation state ---
@@ -91,6 +98,7 @@ export interface SimState {
   burns: number;
   /** One entry per package, in level order. */
   packages: PackageState[];
+  postcard: boolean;
   /** Ticks in a row spent beyond the margin around the playfield. */
   outTicks: number;
   /** Tick of the last launch, pickup or delivery. */
@@ -99,5 +107,5 @@ export interface SimState {
 
 export type SimEvent =
   | { type: 'pickup' | 'delivery'; index: number; tick: number; x: number; y: number }
-  | { type: 'won' | 'lost'; tick: number; x: number; y: number }
+  | { type: 'postcard' | 'won' | 'lost'; tick: number; x: number; y: number }
   | { type: 'crash'; body: number; tick: number; x: number; y: number };

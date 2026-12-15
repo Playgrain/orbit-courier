@@ -14,12 +14,26 @@ export const level: LevelDef = {
   ],
   packages: [{ symbol: 'diamond', at: { x: 640, y: 260 } }],
   mailboxes: [{ symbol: 'diamond', at: { x: 1200, y: 600 } }],
+  postcard: { x: 980, y: 330 },
   tips: [
     { text: 'Launch toward the parcel first.', until: 'launch' },
     { text: 'Drag again in mid-flight to change course. Time stops while you aim.', until: 'secondBurn' },
   ],
-  solutions: { delivered: [
-      { tick: 0, dx: 38.5, dy: -46 },
-      { tick: 1179, dx: 111, dy: 142 },
-    ] },
+  thrifty: 160,
+  // Written by: npm run solve -- 1-3 --write
+  solutions: {
+    delivered: [
+      { tick: 0, dx: 25.5, dy: -30.5 },
+      { tick: 1767, dx: 119.5, dy: 120 },
+    ],
+    thrifty: [
+      { tick: 0, dx: 31, dy: -34.5 },
+      { tick: 1452, dx: 39, dy: 71.5 },
+    ],
+    scenic: [
+      { tick: 0, dx: 33, dy: -36.5 },
+      { tick: 1489, dx: 38, dy: 59.5 },
+      { tick: 1984, dx: -5.5, dy: 48 },
+    ],
+  },
 };

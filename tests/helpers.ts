@@ -16,8 +16,10 @@ export function testLevel(changes: Partial<LevelDef> = {}): Level {
     bodies: [],
     packages: [{ symbol: 'heart', at: far }],
     mailboxes: [{ symbol: 'heart', at: far }],
+    postcard: { x: 1500, y: 50 },
     tips: [],
-    solutions: { delivered: [] },
+    thrifty: 100,
+    solutions: { delivered: [], thrifty: [], scenic: [] },
     ...changes,
   });
 }

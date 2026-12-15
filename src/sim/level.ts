@@ -22,6 +22,7 @@ export interface Level {
   bodies: SimBody[];
   packages: Path[];
   mailboxes: Path[];
+  postcard: Path;
   /** For each package, the index of its mailbox. */
   mailboxOf: number[];
 }
@@ -76,6 +77,7 @@ export function prepareLevel(def: LevelDef): Level {
     bodies,
     packages: def.packages.map((p) => toPath(p.at)),
     mailboxes: def.mailboxes.map((m) => toPath(m.at)),
+    postcard: toPath(def.postcard),
     mailboxOf,
   };
 }

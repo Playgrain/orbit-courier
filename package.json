@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm run test && vite build",
-    "scan": "node tools/scan.ts"
+    "solve": "node tools/solve.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
