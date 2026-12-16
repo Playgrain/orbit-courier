@@ -4,7 +4,7 @@ Browser physics puzzle by Playgrain. The full brief is `docs/DESIGN.md`. Update 
 
 ## Status
 
-Milestones 1 to 6 are built: all rules, all 40 levels, hints, screens, music and settings. Milestone 7 (release) is next. The user asked on 2026-12-16 to build milestones 4 to 7 without stopping, with a commit and push after each.
+All 7 milestones are built. Publishing (the manual Pages workflow) waits for the user, and so does the choice of a license. The user asked on 2026-12-16 to build milestones 4 to 7 without stopping, with a commit and push after each.
 
 ## Commands
 

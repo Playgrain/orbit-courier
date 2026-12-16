@@ -408,6 +408,8 @@ export function startEditor(game: Game, view: View): void {
   });
 
   function toggle(): void {
+    // Only from inside a level, never from the title screen or a menu.
+    if (!game.editing && !game.playing) return;
     if (!game.editing) {
       draft = structuredClone(game.flight.level.def);
       game.editing = true;

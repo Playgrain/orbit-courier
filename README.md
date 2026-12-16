@@ -2,7 +2,13 @@
 
 You fly the smallest mail rocket in the galaxy. There is never enough fuel, so let gravity do the work.
 
-A physics puzzle for the browser, by Playgrain. In development: All 40 levels are playable.
+A physics puzzle for the browser, by Playgrain. Drag to burn, fall around planets, and drop each parcel at its mailbox. Time stands still while you aim, and you can rewind any burn, so a crash costs nothing but a few envelopes.
+
+- 40 levels in 5 chapters, from a first quiet delivery to wormholes and a black hole
+- Three stamps per level: Delivered, Thrifty (save fuel) and Scenic (find the postcard)
+- Hints when a level will not give in
+- Mouse, touch or keyboard, with reduced motion and high contrast
+- Nothing to install, no account, no network requests. Progress stays in your browser
 
 ## Controls
 
@@ -34,5 +40,17 @@ npm test         # physics, rules and stored level solutions
 npm run check    # type check, linter, tests and production build
 npm run build    # writes dist/, which works from any subfolder
 npm run solve -- 1-5  # searches for solutions to a level
+npm run report   # compares the difficulty of all levels
 npm run preview  # serves the production build
 ```
+
+## Publish
+
+`.github/workflows/pages.yml` checks, builds and publishes the game to GitHub Pages. It never runs by itself:
+
+1. In the repository settings, under Pages, set the source to "GitHub Actions". This is needed once.
+2. Under Actions, choose "Deploy to GitHub Pages", then "Run workflow".
+
+## How it works
+
+The simulation runs 120 fixed steps per second and gives the same result in every browser. The dotted path, the real flight, rewinding, hints and the level tests all use the same step function. [docs/DESIGN.md](docs/DESIGN.md) is the full design, and [CLAUDE.md](CLAUDE.md) explains the code.
