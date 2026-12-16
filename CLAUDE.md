@@ -4,7 +4,7 @@ Browser physics puzzle by Playgrain. The full brief is `docs/DESIGN.md`. Update 
 
 ## Status
 
-Milestones 1 to 5 are built: all rules, all 40 levels and hints. Milestones 6 (polish) and 7 (release) are next. The user asked on 2026-12-16 to build milestones 4 to 7 without stopping, with a commit and push after each.
+Milestones 1 to 6 are built: all rules, all 40 levels, hints, screens, music and settings. Milestone 7 (release) is next. The user asked on 2026-12-16 to build milestones 4 to 7 without stopping, with a commit and push after each.
 
 ## Commands
 
@@ -33,7 +33,7 @@ Tools run directly in Node, so imports need the `.ts` extension and only erasabl
 - `tools/solver.ts`: beam search and local improvement over burns, in two steps: find wins, then make them cheaper or steadier.
 - `src/flight.ts`: one level being played: freeze, burn log, rewind saves, trails. No browser features.
 - `src/game.ts`: connects the flight to input, drawing, sound and menus. Owns the fixed-step loop.
-- `src/render/`, `src/audio/`, `src/input/`, `src/ui/`: canvas, Web Audio, pointer and keys, HTML over the canvas.
+- `src/render/`, `src/audio/`, `src/input/`, `src/ui/`: canvas, Web Audio, pointer and keys, HTML over the canvas. `ui/screens.ts` holds title, menu, route map and settings as a stack in `Game`; `audio/music.ts` is the generative music.
 
 ## Conventions
 

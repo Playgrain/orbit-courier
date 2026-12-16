@@ -9,7 +9,7 @@ const text = (changes: object) => JSON.stringify({ ...emptySave(), ...changes })
 
 describe('saved data', () => {
   it('survives a round trip', () => {
-    const save = { ...emptySave(), settings: { slingshot: true, muted: false }, levels: { '1-1': level } };
+    const save = { ...emptySave(), settings: { ...emptySave().settings, slingshot: true, music: 0, reducedMotion: false }, levels: { '1-1': level } };
     expect(parseSave(JSON.stringify(save))).toEqual(save);
   });
 
@@ -34,6 +34,11 @@ describe('saved data', () => {
     expect(Object.keys(save.levels)).toEqual(['1-1', '1-4']);
     expect(save.levels['1-4']).toEqual({ stamps: ['delivered'], bestFuel: 5, flight: { version: 0, burns: [] } });
     expect(save.settings).toEqual(emptySave().settings);
+  });
+
+  it('repairs settings one by one', () => {
+    const { settings } = parseSave(text({ settings: { music: 7, effects: 'x', trails: false, contrast: 1, muted: true } }));
+    expect(settings).toEqual({ ...emptySave().settings, music: 1, effects: 0, trails: false });
   });
 
   it('collects stamps over several flights and keeps the best one', () => {

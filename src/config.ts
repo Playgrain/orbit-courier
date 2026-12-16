@@ -53,7 +53,13 @@ export const HINT_AFTER = 5; // failed flights on a level before a hint is offer
 // --- Path prediction ---
 export const PREDICT_SECONDS_CH1 = 4; // s, in Chapter 1
 export const PREDICT_SECONDS = 2.5; // s, in later chapters
+export const PREDICT_LONGER = 2; // times as far, with the longer prediction setting
 export const DOT_TICKS = 12; // ticks between path dots, so wide gaps mean high speed
+
+// --- The last delivery ---
+export const FINALE_TICKS = 42; // ticks before the last delivery at which time slows down
+export const FINALE_SPEED = 0.35; // times normal speed
+export const FINALE_ZOOM = 1.09; // times normal size
 
 // --- Trails ---
 export const TRAIL_TICKS = 2; // ticks between stored trail points

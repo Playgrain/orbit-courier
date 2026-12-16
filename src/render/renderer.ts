@@ -1,4 +1,4 @@
-import { COLORS, FRAGILE_SPEED, MAILBOX_RADIUS, PREDICT_SECONDS, PREDICT_SECONDS_CH1, TICKS_PER_SECOND } from '../config.ts';
+import { COLORS, FINALE_ZOOM, FRAGILE_SPEED, MAILBOX_RADIUS, PREDICT_LONGER, PREDICT_SECONDS, PREDICT_SECONDS_CH1, TICKS_PER_SECOND } from '../config.ts';
 import type { Flight, TrailPoint } from '../flight.ts';
 import { burnCost } from '../sim/burn.ts';
 import { positionAt, type Level } from '../sim/level.ts';
@@ -21,7 +21,9 @@ import {
   drawStation,
   drawWormhole,
   FONT,
+  look,
 } from './shapes.ts';
+import { drawTitle } from './title.ts';
 import { View } from './view.ts';
 
 export interface Frame {
@@ -33,6 +35,8 @@ export interface Frame {
   fineAim: boolean;
   /** Direction of the first burn, shown as a hint at the dock. */
   hint: Vec | null;
+  /** True around the last delivery. */
+  finale: boolean;
   /** Seconds since the last frame, and since the page opened. */
   dt: number;
   time: number;
@@ -53,6 +57,9 @@ export class Renderer {
   private shipWasVisible = false;
   /** Radians. Flames, rocks and swirls turn while time runs. */
   private turn = 0;
+  /** Settings of the player. */
+  longer = false;
+  trails = true;
 
   constructor(canvas: HTMLCanvasElement, effects: Effects) {
     const ctx = canvas.getContext('2d', { alpha: false });
@@ -64,12 +71,26 @@ export class Renderer {
 
   resize(): void {
     this.view.resize(this.canvas);
+    look.text = Math.max(1, Math.min(2, 0.72 / this.view.scale));
     this.paintBackdrop();
   }
 
   /** Squash and stretch after a burn. */
   burned(burn: Vec): void {
     this.kick = 0.65 + 0.55 * Math.min(1, Math.hypot(burn.x, burn.y) / 200);
+  }
+
+  setContrast(on: boolean): void {
+    if (look.contrast === on) return;
+    look.contrast = on;
+    this.paintBackdrop();
+  }
+
+  /** The title screen. `name` is where the name of the game is, in css pixels. */
+  drawTitle(name: DOMRect, time: number): void {
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.drawImage(this.backdrop, 0, 0);
+    drawTitle(this.ctx, this.view, name, time, this.effects.reducedMotion);
   }
 
   draw(frame: Frame): void {
@@ -82,6 +103,12 @@ export class Renderer {
       this.pulse = (this.pulse + frame.dt * 0.22) % 1;
       this.turn += frame.dt * 0.15;
     }
+
+    // Lean in a little for the last delivery, then back.
+    const zoom = frame.finale && !reduced ? FINALE_ZOOM : 1;
+    if (zoom > 1) view.focus = { x: state.x, y: state.y };
+    view.zoom += (zoom - view.zoom) * (1 - Math.exp(-6 * frame.dt));
+    if (Math.abs(view.zoom - 1) < 0.0005) view.zoom = 1;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.backdrop, 0, 0);
@@ -101,11 +128,13 @@ export class Renderer {
     for (const cloud of level.clouds) drawCloud(ctx, blended(cloud.path), cloud.radius);
     for (let i = 0; i < level.mouths.length; i += 2) this.drawTunnel(blended(level.mouths[i]!), blended(level.mouths[i + 1]!));
 
-    flight.attempts.forEach((trail, i) => {
-      this.drawOldTrail(trail, 0.12 + 0.06 * (i + 3 - flight.attempts.length));
-    });
+    if (this.trails) {
+      flight.attempts.forEach((trail, i) => {
+        this.drawOldTrail(trail, (look.contrast ? 2 : 1) * (0.12 + 0.06 * (i + 3 - flight.attempts.length)));
+      });
+    }
 
-    const seconds = level.def.chapter === 1 ? PREDICT_SECONDS_CH1 : PREDICT_SECONDS;
+    const seconds = (level.def.chapter === 1 ? PREDICT_SECONDS_CH1 : PREDICT_SECONDS) * (this.longer ? PREDICT_LONGER : 1);
     const prediction = flight.ended ? null : predict(level, state, seconds * TICKS_PER_SECOND, frame.burn);
     if (prediction) this.drawGhosts(level, prediction, state.tick);
 
@@ -312,12 +341,13 @@ export class Renderer {
 
   private drawPath(prediction: Prediction, aiming: boolean): void {
     const { ctx } = this;
-    const strength = aiming ? 1 : 0.45;
+    const strength = aiming ? 1 : look.contrast ? 0.8 : 0.45;
+    const dot = look.contrast ? 1.35 : Math.max(1, look.text * 0.8);
     ctx.fillStyle = COLORS.cream;
     prediction.dots.forEach((p, i) => {
       const along = i / prediction.dots.length;
       ctx.globalAlpha = strength * (1 - along * 0.6);
-      circle(ctx, p.x, p.y, 3.6 - along * 1.4);
+      circle(ctx, p.x, p.y, (3.6 - along * 1.4) * dot);
       ctx.fill();
     });
     ctx.globalAlpha = aiming ? 1 : 0.6;
@@ -445,11 +475,13 @@ export class Renderer {
     backdrop.height = height;
     const ctx = backdrop.getContext('2d')!;
     const fill = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.hypot(width, height) / 2);
-    fill.addColorStop(0, COLORS.space);
-    fill.addColorStop(0.55, COLORS.space);
-    fill.addColorStop(1, COLORS.spaceEdge);
+    const dark = look.contrast;
+    fill.addColorStop(0, dark ? '#0B0620' : COLORS.space);
+    fill.addColorStop(0.55, dark ? '#0B0620' : COLORS.space);
+    fill.addColorStop(1, dark ? '#05030F' : COLORS.spaceEdge);
     ctx.fillStyle = fill;
     ctx.fillRect(0, 0, width, height);
+    if (dark) return; // no stars
     // Faint and tiny, so they never look like path dots.
     ctx.fillStyle = '#B9A8F0';
     const count = Math.round((view.width * view.height) / 9000);

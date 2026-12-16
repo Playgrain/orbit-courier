@@ -1,5 +1,5 @@
 import type { Sound } from './audio/audio.ts';
-import { FAST_FORWARD, HINT_AFTER, KEY_HOLD_DELAY, KEY_POWER, KEY_TURN, MAX_BURN, MIN_AIM, STUCK_SECONDS, TICKS_PER_SECOND } from './config.ts';
+import { FAST_FORWARD, FINALE_SPEED, FINALE_TICKS, HINT_AFTER, KEY_HOLD_DELAY, KEY_POWER, KEY_TURN, MAX_BURN, MIN_AIM, STUCK_SECONDS, TICKS_PER_SECOND } from './config.ts';
 import { Flight } from './flight.ts';
 import { Aim } from './input/aim.ts';
 import type { AimKey, InputTarget } from './input/input.ts';
@@ -13,22 +13,25 @@ import { positionAt, prepareLevel } from './sim/level.ts';
 import { secondsLeft } from './sim/step.ts';
 import { earnedStamps } from './sim/stamps.ts';
 import type { Burn, LevelDef, SimEvent, Tip, Vec } from './sim/types.ts';
-import { emptySave, loadSave, recordWin, storeSave, type Save } from './storage.ts';
+import { predict } from './sim/predict.ts';
+import { emptySave, loadSave, recordWin, storeSave, type Save, type Settings } from './storage.ts';
 import { Hud, type HudActions, type Message, type MessageButton } from './ui/hud.ts';
+import { Screens, type ScreenActions, type ScreenName } from './ui/screens.ts';
 
-const RESULTS_DELAY = 0.9; // s between the last stamp and the results
+const RESULTS_DELAY = 1.1; // s between the last stamp and the results
 const KEY_AIM_START = 60; // fuel, when aiming starts with the keyboard
 
 /** Connects the flight to input, drawing, sound and menus. */
-export class Game implements InputTarget, HudActions {
+export class Game implements InputTarget, HudActions, ScreenActions {
   flight: Flight;
   private levelIndex = 0;
   private aim: Aim | null = null;
   private aimStep = 0;
   /** Arrow keys held down, with the seconds each has been held. */
   private heldKeys = new Map<AimKey, number>();
-  private menuOpen = false;
-  private levelsOpen = false;
+  /** Open screens, the one on top last. Empty while a level is on screen. */
+  private stack: ScreenName[] = ['title'];
+  private finale = false;
   private save: Save = loadSave();
   /** True while the level editor is open. It takes over the screen. */
   editing = false;
@@ -46,6 +49,8 @@ export class Game implements InputTarget, HudActions {
   /** True while a stored solution flies by itself. */
   private demo = false;
   private readonly hud: Hud;
+  private readonly screens: Screens;
+  private readonly systemMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly renderer: Renderer;
   private readonly effects: Effects;
   private readonly sound: Sound;
@@ -54,10 +59,13 @@ export class Game implements InputTarget, HudActions {
     this.renderer = renderer;
     this.effects = effects;
     this.sound = sound;
-    this.hud = new Hud(root, LEVELS, this);
-    this.sound.setMuted(this.save.settings.muted);
+    this.hud = new Hud(root, this);
+    this.screens = new Screens(root, this);
+    this.systemMotion.addEventListener('change', () => this.applySettings());
+    this.applySettings();
     this.flight = new Flight(prepareLevel(LEVELS[0]!));
     this.openLevel(nextUnsolved(this.save));
+    this.openScreen('title');
   }
 
   // --- Main loop ---
@@ -65,9 +73,16 @@ export class Game implements InputTarget, HudActions {
   frame(dt: number): void {
     this.time += dt;
     this.repeatHeldKeys(dt);
+    if (this.stack[0] === 'title') {
+      this.sound.update(false);
+      this.renderer.drawTitle(this.screens.title.getBoundingClientRect(), this.time);
+      return;
+    }
     const { flight } = this;
+    this.finale = this.nearFinale();
     if (!flight.frozen) {
-      this.ticksDue += dt * TICKS_PER_SECOND * (this.fast ? FAST_FORWARD : 1);
+      const speed = this.fast ? FAST_FORWARD : this.finale ? FINALE_SPEED : 1;
+      this.ticksDue += dt * TICKS_PER_SECOND * speed;
       while (this.ticksDue >= 1 && !flight.frozen) {
         this.ticksDue -= 1;
         this.flyDemo();
@@ -86,6 +101,7 @@ export class Game implements InputTarget, HudActions {
       }
     }
 
+    this.sound.update(flight.frozen && flight.state.status !== 'won');
     const burn = this.aimedBurn();
     const { ax, ay, status } = flight.state;
     this.sound.gravity(status === 'flying' && !flight.frozen ? Math.hypot(ax, ay) : 0);
@@ -98,6 +114,7 @@ export class Game implements InputTarget, HudActions {
       burn,
       fineAim: this.aim?.fine ?? false,
       hint: this.hintArrow(),
+      finale: this.finale || (flight.state.status === 'won' && this.wonFor < RESULTS_DELAY - 0.35),
       dt,
       time: this.time,
     });
@@ -121,6 +138,14 @@ export class Game implements InputTarget, HudActions {
     });
   }
 
+  /** Time slows down just before the last delivery. Only the clock on the wall changes, never the flight. */
+  private nearFinale(): boolean {
+    const { state, level, frozen } = this.flight;
+    if (frozen || this.fast || this.effects.reducedMotion || state.status !== 'flying') return false;
+    if (state.packages.filter((p) => p !== 'delivered').length !== 1 || !state.packages.includes('carried')) return false;
+    return predict(level, state, FINALE_TICKS, null).end.status === 'won';
+  }
+
   private showResults(): void {
     const { flight } = this;
     const { def } = flight.level;
@@ -128,13 +153,14 @@ export class Game implements InputTarget, HudActions {
     const save = this.trial ? emptySave() : this.save;
     const fresh = recordWin(save, def, flight.state, flight.burns, earned);
     if (!this.trial) storeSave(save);
-    this.hud.showResults({
+    this.screens.showResults({
       flight,
       earned,
       fresh,
       all: save.levels[def.id]!.stamps,
       bestFuel: save.levels[def.id]!.bestFuel,
       hasNext: !this.trial && this.nextIsOpen(),
+      finale: !this.trial && this.levelIndex === LEVELS.length - 1,
       still: this.effects.reducedMotion,
     });
   }
@@ -282,7 +308,7 @@ export class Game implements InputTarget, HudActions {
   // --- Input ---
 
   get playing(): boolean {
-    return !this.menuOpen && !this.levelsOpen && !this.editing;
+    return this.stack.length === 0 && !this.editing;
   }
 
   get aiming(): 'pointer' | 'keyboard' | null {
@@ -420,7 +446,7 @@ export class Game implements InputTarget, HudActions {
     this.ticksDue = 0;
     this.wonFor = 0;
     this.resultsShown = false;
-    this.hud.showResults(null);
+    this.screens.showResults(null);
     this.effects.clear();
     this.sound.rewind();
   }
@@ -438,20 +464,34 @@ export class Game implements InputTarget, HudActions {
 
   // --- Menus ---
 
-  /** Opens the menu, or closes whatever is open. */
+  /** Opens the menu, or closes the top screen. */
   menu(): void {
-    if (this.editing) return;
-    this.cancelAim();
-    if (!this.flight.ended) this.flight.frozen = true;
-    if (this.levelsOpen) this.levelsOpen = false;
-    else this.menuOpen = !this.menuOpen;
-    this.refreshMenu();
+    if (this.editing || this.stack.at(-1) === 'title') return;
+    if (this.stack.length > 0) this.back();
+    else this.openScreen('menu');
   }
 
-  showLevels(): void {
-    this.menuOpen = false;
-    this.levelsOpen = true;
-    this.refreshMenu();
+  openScreen(name: ScreenName): void {
+    this.cancelAim();
+    if (!this.flight.ended) this.flight.frozen = true;
+    if (name === 'title') {
+      this.stack = [];
+      this.sound.gravity(0);
+      this.sound.cloud(0);
+      this.sound.setChapter(0);
+    }
+    this.stack.push(name);
+    this.refreshScreens();
+  }
+
+  back(): void {
+    this.stack.pop();
+    this.refreshScreens();
+  }
+
+  /** From the title screen: go on at the next unsolved level. */
+  play(): void {
+    this.openLevel(nextUnsolved(this.save));
   }
 
   openLevel(index: number): void {
@@ -478,29 +518,34 @@ export class Game implements InputTarget, HudActions {
     this.ticksDue = 0;
     this.wonFor = 0;
     this.resultsShown = false;
-    this.menuOpen = false;
-    this.levelsOpen = false;
+    this.stack = [];
+    this.sound.setChapter(def.chapter);
     this.effects.clear();
     this.hud.setLevel(def);
-    this.hud.showResults(null);
-    this.refreshMenu();
+    this.screens.showResults(null);
+    this.refreshScreens();
   }
 
   next(): void {
     if (this.nextIsOpen()) this.openLevel(this.levelIndex + 1);
   }
 
-  toggleSlingshot(): void {
-    this.save.settings.slingshot = !this.save.settings.slingshot;
+  changeSettings(changes: Partial<Settings>): void {
+    Object.assign(this.save.settings, changes);
     storeSave(this.save);
-    this.refreshMenu();
+    this.applySettings();
+    this.refreshScreens();
   }
 
-  toggleSound(): void {
-    this.save.settings.muted = !this.save.settings.muted;
-    this.sound.setMuted(this.save.settings.muted);
-    storeSave(this.save);
-    this.refreshMenu();
+  private applySettings(): void {
+    const { settings } = this.save;
+    this.effects.reducedMotion = settings.reducedMotion ?? this.systemMotion.matches;
+    this.sound.setVolumes(settings.music, settings.effects);
+    this.renderer.longer = settings.longer;
+    this.renderer.trails = settings.trails;
+    this.renderer.setContrast(settings.contrast);
+    document.documentElement.classList.toggle('contrast', settings.contrast);
+    document.documentElement.classList.toggle('still', this.effects.reducedMotion);
   }
 
   eraseProgress(): void {
@@ -513,9 +558,8 @@ export class Game implements InputTarget, HudActions {
     this.sound.tap();
   }
 
-  private refreshMenu(): void {
-    const { slingshot, muted } = this.save.settings;
-    this.hud.showMenu(this.menuOpen, slingshot, muted);
-    this.hud.showLevels(this.levelsOpen, this.save, this.flight.level.def);
+  private refreshScreens(): void {
+    this.screens.show(this.stack.at(-1) ?? null, this.save, this.flight.level.def, this.effects.reducedMotion);
+    this.hud.show(this.stack[0] !== 'title');
   }
 }

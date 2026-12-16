@@ -11,14 +11,31 @@ export interface LevelSave {
   flight: { version: number; burns: Burn[] };
 }
 
+export interface Settings {
+  /** Pull back like a slingshot instead of dragging toward the burn. */
+  slingshot: boolean;
+  /** Volumes from 0 to 1. */
+  music: number;
+  effects: number;
+  longer: boolean;
+  trails: boolean;
+  /** Null follows the system. */
+  reducedMotion: boolean | null;
+  contrast: boolean;
+}
+
 export interface Save {
   version: number;
-  settings: { slingshot: boolean; muted: boolean };
+  settings: Settings;
   levels: Record<string, LevelSave>;
 }
 
+function defaults(): Settings {
+  return { slingshot: false, music: 0.6, effects: 0.8, longer: false, trails: true, reducedMotion: null, contrast: false };
+}
+
 export function emptySave(): Save {
-  return { version: VERSION, settings: { slingshot: false, muted: false }, levels: {} };
+  return { version: VERSION, settings: defaults(), levels: {} };
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -34,10 +51,7 @@ export function parseSave(text: string | null): Save {
     return save;
   }
   if (!isObject(data) || data.version !== VERSION) return save;
-  if (isObject(data.settings)) {
-    save.settings.slingshot = data.settings.slingshot === true;
-    save.settings.muted = data.settings.muted === true;
-  }
+  if (isObject(data.settings)) save.settings = parseSettings(data.settings);
   if (isObject(data.levels)) {
     for (const [id, entry] of Object.entries(data.levels)) {
       const level = /^[1-5]-[1-8]$/.test(id) ? parseLevel(entry) : null;
@@ -45,6 +59,20 @@ export function parseSave(text: string | null): Save {
     }
   }
   return save;
+}
+
+function parseSettings(data: Record<string, unknown>): Settings {
+  const settings = defaults();
+  for (const key of ['slingshot', 'longer', 'trails', 'contrast', 'reducedMotion'] as const) {
+    const value = data[key];
+    if (typeof value === 'boolean') settings[key] = value;
+  }
+  for (const key of ['music', 'effects'] as const) {
+    const value = data[key];
+    if (isNumber(value)) settings[key] = Math.max(0, Math.min(1, value));
+    else if (data.muted === true) settings[key] = 0; // saved by an early version
+  }
+  return settings;
 }
 
 function parseLevel(entry: unknown): LevelSave | null {

@@ -165,9 +165,37 @@ button:disabled {
   font-size: 17px;
   line-height: 1.4;
 }
+.message.away {
+  visibility: hidden;
+}
+/* At the dock the note is an order slip: cream paper with a torn top. */
+.message.paper {
+  padding-top: 18px;
+  border-radius: 0 0 6px 6px;
+  background: var(--cream);
+  color: var(--space);
+  clip-path: polygon(
+    0 7px, 5% 0, 10% 7px, 15% 0, 20% 7px, 25% 0, 30% 7px, 35% 0, 40% 7px, 45% 0, 50% 7px,
+    55% 0, 60% 7px, 65% 0, 70% 7px, 75% 0, 80% 7px, 85% 0, 90% 7px, 95% 0, 100% 7px, 100% 100%, 0 100%
+  );
+}
+.message.paper button {
+  background: var(--space);
+  color: var(--cream);
+}
+.message.paper button:focus-visible {
+  outline-color: var(--danger);
+  outline-offset: -3px;
+}
 .message .slip {
-  color: #cfc3f5;
-  font-size: 15px;
+  font-size: 16px;
+  font-style: italic;
+}
+.message .slip + .row {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 2px dashed #2a1e5c55;
+  font-weight: 600;
 }
 .message .row {
   display: flex;
@@ -205,29 +233,209 @@ button:disabled {
 .panel > .wide {
   width: min(680px, calc(100% - 24px));
 }
-.panel .levels {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+/* Level select: a route with 8 stops */
+.panel > .route {
+  width: min(940px, calc(100% - 24px));
 }
 .pages {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.pages button {
-  font-size: 24px;
+.count {
+  color: #cfc3f5;
 }
-.lock {
-  grid-column: 1 / -1;
+.map {
+  --line: var(--gold);
+  position: relative;
+  height: min(400px, 60vh);
+  border-radius: 12px;
+  background: var(--deep);
 }
-.levels button {
+.map.chapter-2 {
+  --line: #6fb7e9;
+}
+.map.chapter-3 {
+  --line: #e88fb4;
+}
+.map.chapter-4 {
+  --line: #ff9a6b;
+}
+.map.chapter-5 {
+  --line: #b9a2ff;
+}
+.map.locked {
+  opacity: 0.45;
+}
+.map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.map > svg path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 1 13;
+  vector-effect: non-scaling-stroke;
+}
+.stop {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: 124px;
+  padding: 0;
+  transform: translate(-50%, -24px);
+  background: none;
+  color: var(--cream);
+  font-size: 14px;
+  line-height: 1.15;
+}
+.stop:hover,
+.stop:active {
+  background: none;
+  transform: translate(-50%, -24px);
+}
+.stop:disabled {
+  opacity: 1;
+}
+.disc {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 4px solid var(--line);
+  border-radius: 50%;
+  background: var(--deep);
+  font-size: 19px;
+}
+.disc.done {
+  background: var(--line);
+  color: var(--deep);
+}
+.stop:hover:not(:disabled) .disc,
+.stop.here .disc {
+  box-shadow: 0 0 0 4px var(--cream);
+}
+.stop .stamp {
+  width: 20px;
+  height: 23px;
+  border-width: 1.5px;
+}
+.stop .stamp svg {
+  position: static;
+  width: 13px;
+  height: 13px;
+}
+
+.stop-name {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--deep);
+}
+.stop .stamp:not(.earned) {
+  background: var(--deep);
+}
+.route > button {
+  justify-self: center;
+  min-width: 160px;
+}
+
+/* Settings */
+.panel > .settings {
+  width: min(520px, calc(100% - 24px));
+}
+.setting-list {
+  display: grid;
+  gap: 4px;
+}
+.setting {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 16px;
+  min-height: 44px;
+  padding: 0 12px;
+  background: none;
+  color: var(--cream);
+  font-size: 16px;
+  font-weight: 600;
   text-align: left;
 }
+.setting:hover {
+  background: #ffffff14;
+}
+.setting input {
+  width: 190px;
+  height: 44px;
+  accent-color: var(--gold);
+  pointer-events: auto;
+  touch-action: none;
+}
+.switch {
+  flex: none;
+  width: 56px;
+  padding: 5px 0;
+  border: 2px solid var(--cream);
+  border-radius: 8px;
+  text-align: center;
+}
+[aria-checked='true'] .switch {
+  border-color: var(--mint);
+  background: var(--mint);
+  color: var(--space);
+}
+
+/* Title screen */
+.title-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(60px, 17vh, 150px);
+  padding-top: 6vh;
+}
+.title-name {
+  font-size: clamp(42px, 8.5vw, 124px);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.title-buttons {
+  display: flex;
+  gap: 12px;
+}
+.title-buttons button {
+  min-height: 54px;
+  padding: 0 26px;
+  font-size: 19px;
+}
+.title-buttons .primary {
+  padding: 0 44px;
+}
+.maker {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 12px;
+  background: var(--deep);
+  font-weight: 700;
+}
+.maker img {
+  width: 30px;
+  height: 30px;
+}
+
 button.danger {
   background: var(--danger);
   color: var(--deep);
@@ -296,6 +504,37 @@ button.danger {
   gap: 10px;
 }
 
+.stamp.fresh {
+  animation: land 0.35s 0.25s backwards;
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: scale(2.4) rotate(-14deg);
+  }
+}
+.still .stamp.fresh {
+  animation: none;
+}
+
+.contrast {
+  --space: #0b0620;
+  --deep: #000;
+  --cream: #fff;
+  --gold: #ffd23d;
+}
+.contrast .panel {
+  background: #000c;
+}
+.contrast .panel > div {
+  border: 2px solid var(--cream);
+}
+.contrast .stamp:not(.earned),
+.contrast .count {
+  border-color: var(--cream);
+  color: var(--cream);
+}
+
 #rotate {
   position: fixed;
   inset: 0;
@@ -339,7 +578,47 @@ button.danger {
     font-size: 15px;
   }
   .message .slip {
-    display: none;
+    font-size: 14px;
+  }
+  .message.paper {
+    padding-top: 13px;
+  }
+  .map {
+    height: 56vh;
+  }
+  .stop {
+    width: 84px;
+    font-size: 11.5px;
+  }
+  .stop .stamp {
+    width: 15px;
+    height: 17px;
+  }
+  .stop .stamp svg {
+    width: 10px;
+    height: 10px;
+  }
+  .disc {
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
+  .title-screen {
+    gap: 62px;
+  }
+  .panel > .settings {
+    width: min(760px, calc(100% - 24px));
+  }
+  .setting-list {
+    grid-template-columns: 1fr 1fr;
+    gap: 0 14px;
+  }
+  .setting {
+    padding: 0 8px;
+    font-size: 15px;
+  }
+  .setting input {
+    width: 150px;
   }
   .panel > div {
     gap: 8px;

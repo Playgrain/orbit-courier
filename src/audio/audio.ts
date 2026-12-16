@@ -1,4 +1,5 @@
 // All sound is generated. The context starts on the first player input.
+import { Music } from './music.ts';
 
 const HUM_FULL = 300; // u/s^2 of gravity at which the hum is loudest
 
@@ -8,7 +9,9 @@ export class Sound {
   private hum: { osc: OscillatorNode; gain: GainNode } | null = null;
   private noise: AudioBuffer | null = null;
   private rush: GainNode | null = null;
-  private muted = false;
+  private music: Music | null = null;
+  private volumes = { music: 1, effects: 1 };
+  private chapter = 0;
 
   /** Call from an input handler. Safe to call often. */
   start(): void {
@@ -19,7 +22,7 @@ export class Sound {
     try {
       const ctx = new AudioContext();
       const out = ctx.createGain();
-      out.gain.value = this.muted ? 0 : 0.5;
+      out.gain.value = 0;
       const limiter = ctx.createDynamicsCompressor();
       out.connect(limiter).connect(ctx.destination);
 
@@ -51,18 +54,38 @@ export class Sound {
       this.out = out;
       this.noise = noise;
       this.hum = { osc, gain };
+      this.music = new Music(ctx, limiter);
+      this.music.setChapter(this.chapter);
+      this.setVolumes(this.volumes.music, this.volumes.effects);
     } catch {
       // No audio on this device. The game plays silently.
     }
   }
 
-  get isMuted(): boolean {
-    return this.muted;
+  /** Both from 0 to 1. */
+  setVolumes(music: number, effects: number): void {
+    this.volumes = { music, effects };
+    if (!this.ctx || !this.out) return;
+    this.out.gain.setTargetAtTime(effects * effects * 0.6, this.ctx.currentTime, 0.02);
+    this.music?.setVolume(music);
   }
 
-  setMuted(muted: boolean): void {
-    this.muted = muted;
-    if (this.ctx && this.out) this.out.gain.setTargetAtTime(muted ? 0 : 0.5, this.ctx.currentTime, 0.02);
+  /** The music of a chapter, or 0 for the title screen. */
+  setChapter(chapter: number): void {
+    this.chapter = chapter;
+    this.music?.setChapter(chapter);
+  }
+
+  /** Call every frame. Frozen time muffles the music. */
+  update(frozen: boolean): void {
+    if (this.ctx?.state === 'running') this.music?.update(frozen);
+  }
+
+  /** Silence while the page is hidden. */
+  setHidden(hidden: boolean): void {
+    if (!this.ctx) return;
+    if (hidden) void this.ctx.suspend();
+    else void this.ctx.resume();
   }
 
   /** The hum rises with the pull on the ship. Pass 0 while frozen or docked. */

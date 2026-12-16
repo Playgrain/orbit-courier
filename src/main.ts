@@ -8,15 +8,13 @@ const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const ui = document.querySelector<HTMLElement>('#ui')!;
 
 const effects = new Effects();
-const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-effects.reducedMotion = motion.matches;
-motion.addEventListener('change', () => (effects.reducedMotion = motion.matches));
-
 const renderer = new Renderer(canvas, effects);
 renderer.resize();
 window.addEventListener('resize', () => renderer.resize());
 
-const game = new Game(ui, renderer, effects, new Sound());
+const sound = new Sound();
+const game = new Game(ui, renderer, effects, sound);
+document.addEventListener('visibilitychange', () => sound.setHidden(document.hidden));
 listen(canvas, renderer.view, game);
 
 let last = performance.now();

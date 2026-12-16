@@ -9,6 +9,9 @@ export class View {
   scale = 1; // css px per world unit
   left = 0; // css px
   top = 0; // css px
+  /** Extra size around a point, for the last delivery. 1 is normal. */
+  zoom = 1;
+  focus: Vec = { x: FIELD_W / 2, y: FIELD_H / 2 };
 
   resize(canvas: HTMLCanvasElement): void {
     this.width = Math.max(1, window.innerWidth);
@@ -27,6 +30,10 @@ export class View {
   /** Draw in world units from here on. */
   apply(ctx: CanvasRenderingContext2D, shake: Vec): void {
     const s = this.scale * this.ratio;
-    ctx.setTransform(s, 0, 0, s, this.left * this.ratio + shake.x * s, this.top * this.ratio + shake.y * s);
+    const z = s * this.zoom;
+    // The focus stays where it is on the screen.
+    const x = this.left * this.ratio + (shake.x + this.focus.x) * s - this.focus.x * z;
+    const y = this.top * this.ratio + (shake.y + this.focus.y) * s - this.focus.y * z;
+    ctx.setTransform(z, 0, 0, z, x, y);
   }
 }

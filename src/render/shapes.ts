@@ -3,6 +3,13 @@ import type { BodyDef, PackageKind, SymbolName, Vec } from '../sim/types.ts';
 
 type Ctx = CanvasRenderingContext2D;
 
+/** Changed by settings and screen size. */
+export const look = {
+  contrast: false,
+  /** Makes labels larger on small screens. */
+  text: 1,
+};
+
 export const FONT = '"Avenir Next", "Nunito", "Segoe UI", system-ui, sans-serif';
 
 export const SYMBOL_COLORS: Record<SymbolName, string> = {
@@ -59,17 +66,18 @@ export function drawSymbol(ctx: Ctx, symbol: SymbolName, x: number, y: number, s
 
 export function drawField(ctx: Ctx, at: Vec, body: BodyDef, pulse: number): void {
   const { radius, field } = BODIES[body.kind];
+  const strong = look.contrast;
   const fill = ctx.createRadialGradient(at.x, at.y, radius, at.x, at.y, field);
   fill.addColorStop(0, body.color + '4D');
   fill.addColorStop(0.7, body.color + '1F');
   fill.addColorStop(1, body.color + '0F');
-  ctx.fillStyle = fill;
+  ctx.fillStyle = strong ? body.color + '14' : fill;
   circle(ctx, at.x, at.y, field);
   ctx.fill();
 
-  ctx.strokeStyle = body.color + '80';
-  ctx.lineWidth = 1.5;
-  ctx.setLineDash([3, 9]);
+  ctx.strokeStyle = strong ? body.color : body.color + '80';
+  ctx.lineWidth = strong ? 3 : 1.5;
+  ctx.setLineDash(strong ? [10, 8] : [3, 9]);
   ctx.stroke();
   ctx.setLineDash([]);
 
@@ -287,8 +295,10 @@ export function drawCan(ctx: Ctx, at: Vec, fuel: number, bob: number): void {
   ctx.font = `800 13px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(fuel), 0, 3);
+  if (look.text < 1.25) ctx.fillText(String(fuel), 0, 3);
   ctx.restore();
+  // On a small screen the number does not fit inside.
+  if (look.text >= 1.25) drawLabel(ctx, `+${fuel}`, at.x, at.y + 34, 17, COLORS.gold);
 }
 
 /** Pairs differ by color and by the number of arms. `open` is false for the mouth just used. */
@@ -404,7 +414,9 @@ export function drawKind(ctx: Ctx, kind: PackageKind, left: number): void {
 
 /** Text that stays readable on any background. */
 export function drawLabel(ctx: Ctx, text: string, x: number, y: number, size: number, color: string): void {
-  ctx.font = `800 ${size}px ${FONT}`;
+  // Grow downward, away from the thing above.
+  y += (size * (look.text - 1)) / 2;
+  ctx.font = `800 ${size * look.text}px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 5;
