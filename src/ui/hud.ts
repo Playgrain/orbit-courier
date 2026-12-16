@@ -1,5 +1,7 @@
 import type { Flight } from '../flight.ts';
 import { burnCost } from '../sim/burn.ts';
+import { THRIFTY_SECONDS } from '../config.ts';
+import { thriftySecondsLeft } from '../sim/stamps.ts';
 import type { LevelDef, Vec } from '../sim/types.ts';
 import { Buttons, element, iconSvg } from './dom.ts';
 
@@ -41,7 +43,7 @@ export class Hud {
     this.buttons = new Buttons(() => actions.tap());
     const fuel = element('div', 'fuel');
     const bar = element('div', 'bar');
-    this.fuelTarget.title = 'Finish with this much fuel for the Thrifty stamp';
+    this.fuelTarget.title = `For the Thrifty stamp, finish within ${THRIFTY_SECONDS} seconds and keep this much fuel`;
     bar.append(this.fuelLeft, this.fuelCost, this.fuelTarget);
     fuel.append(element('span', '', 'Fuel'), bar, this.fuelNumber);
 
@@ -95,6 +97,11 @@ export class Hud {
     if (state.postcard) notes.push('postcard found');
     const { maxBurns } = level.def;
     if (maxBurns) notes.push(`${maxBurns - state.burns} of ${maxBurns} ${maxBurns === 1 ? 'burn' : 'burns'} left`);
+    // Thrifty runs out quietly: a short countdown, then its mark on the fuel bar goes away.
+    const time = thriftySecondsLeft(state);
+    const canEarn = time >= 0 && state.fuel >= level.def.thrifty - cansLeft(flight);
+    if (state.status === 'flying' && canEarn && time <= 10) notes.push(`${Math.ceil(time)} s left for Thrifty`);
+    this.fuelTarget.hidden = time < 0;
     setText(this.parcels, notes.join(', '));
     this.fastButton.classList.toggle('on', fast);
     // The note must not hide what the player is aiming at.
@@ -127,6 +134,11 @@ export class Hud {
 /** Writing the same text again would make the browser lay out the page each frame. */
 function setText(e: HTMLElement, text: string): void {
   if (e.textContent !== text) e.textContent = text;
+}
+
+/** Fuel that can still be collected. */
+function cansLeft({ state, level }: Flight): number {
+  return (level.def.cans ?? []).reduce((sum, c, i) => sum + (state.cans[i] ? 0 : c.fuel), 0);
 }
 
 /** The bar has room for everything in the fuel cans as well. */

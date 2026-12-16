@@ -112,7 +112,7 @@ export interface LevelDef {
   /** An optional extra. Collecting it and winning earns the Scenic stamp. */
   postcard: Place;
   tips: Tip[];
-  /** Fuel that must be left for the Thrifty stamp. */
+  /** Fuel that must be left for the Thrifty stamp, after a flight of at most THRIFTY_SECONDS. */
   thrifty: number;
   /** A working flight for each stamp, replayed by the tests. Written by `npm run solve`. */
   solutions: Record<StampName, Burn[]>;

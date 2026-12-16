@@ -104,7 +104,7 @@ All numbers here are untested starting values. Put shared ones in `src/config.ts
 Each level has 3 stamps, which may be earned in separate flights:
 
 1. **Delivered:** complete the level.
-2. **Thrifty:** finish with at least the target amount of fuel left.
+2. **Thrifty:** finish with at least the target amount of fuel left, at most 30 seconds after launch. Waiting at the dock does not count. Without the limit, crawling would always win, because it costs the least fuel.
 3. **Scenic:** collect the postcard, placed somewhere risky or clever, and complete the level.
 
 Delivering 5 of the 8 levels in a chapter opens the next one. Inside an open chapter, every level is available.
@@ -370,6 +370,6 @@ Add a development-only level editor, toggled with the backquote key or F2. It sh
 - Do not add online features, accounts, ads, analytics, purchases or network requests.
 - Prefer simple, readable code over clever abstractions.
 - Write a `CLAUDE.md` with the commands, the architecture, the design pillars and the conventions, and keep it current. Save this full brief as `docs/DESIGN.md`, and update it when we change the design.
-- Write a `README.md` with the pitch, controls, and how to run, test and build. Ask me which license I want before adding one.
+- Write a `README.md` with the pitch, controls, and how to run, test and build. The project is all rights reserved, see `LICENSE`.
 
 Start now with milestone 1. First give me a plan of no more than 10 lines, then build it without waiting for approval.

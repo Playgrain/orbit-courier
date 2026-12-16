@@ -4,7 +4,7 @@ Browser physics puzzle by Playgrain. The full brief is `docs/DESIGN.md`. Update 
 
 ## Status
 
-All 7 milestones are built. Publishing (the manual Pages workflow) waits for the user, and so does the choice of a license. The user asked on 2026-12-16 to build milestones 4 to 7 without stopping, with a commit and push after each.
+All 7 milestones are built. The repo is public and the game is live at https://playgrain.github.io/orbit-courier/. Pushing does not update it: the Pages workflow runs only by hand, when the user asks. All rights reserved, see `LICENSE`. The user asked on 2026-12-16 to build milestones 4 to 7 without stopping, with a commit and push after each.
 
 ## Commands
 

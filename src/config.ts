@@ -48,6 +48,7 @@ export const STUCK_SECONDS = 10; // s without progress and fuel before suggestin
 
 export const ASSIST_SHOWN = 8; // u/s a moving planet must add or take before a label shows it
 
+export const THRIFTY_SECONDS = 30; // longest flight that earns Thrifty, counted from launch
 export const HINT_AFTER = 5; // failed flights on a level before a hint is offered
 
 // --- Path prediction ---

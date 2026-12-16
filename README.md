@@ -5,7 +5,7 @@ You fly the smallest mail rocket in the galaxy. There is never enough fuel, so l
 A physics puzzle for the browser, by Playgrain. Drag to burn, fall around planets, and drop each parcel at its mailbox. Time stands still while you aim, and you can rewind any burn, so a crash costs nothing but a few envelopes.
 
 - 40 levels in 5 chapters, from a first quiet delivery to wormholes and a black hole
-- Three stamps per level: Delivered, Thrifty (save fuel) and Scenic (find the postcard)
+- Three stamps per level: Delivered, Thrifty (save fuel, within 30 seconds) and Scenic (find the postcard)
 - Hints when a level will not give in
 - Mouse, touch or keyboard, with reduced motion and high contrast
 - Nothing to install, no account, no network requests. Progress stays in your browser
@@ -54,3 +54,7 @@ npm run preview  # serves the production build
 ## How it works
 
 The simulation runs 120 fixed steps per second and gives the same result in every browser. The dotted path, the real flight, rewinding, hints and the level tests all use the same step function. [docs/DESIGN.md](docs/DESIGN.md) is the full design, and [CLAUDE.md](CLAUDE.md) explains the code.
+
+## License
+
+Copyright (c) 2026 Playgrain. All rights reserved. See [LICENSE](LICENSE).

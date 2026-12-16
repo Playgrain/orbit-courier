@@ -8,6 +8,7 @@
 // --without moon (only look for wins with that body removed, to see if it is needed. Also
 // clouds, asteroids, cans, wormholes, or kinds to turn every package into a standard one)
 import { readFileSync, writeFileSync } from 'node:fs';
+import { THRIFTY_SECONDS } from '../src/config.ts';
 import { LEVELS } from '../src/levels/index.ts';
 import { validateLevel } from '../src/levels/validate.ts';
 import { prepareLevel } from '../src/sim/level.ts';
@@ -38,6 +39,8 @@ const wait = option('wait', 8) * 120;
 const maxTicks = option('seconds', 20) * 120;
 const show = (w: Win) =>
   `${w.burns.length} burns, ${w.fuel.toFixed(1)} left, ${(w.ticks / 120).toFixed(1)} s  ${w.burns.map((b) => `@${b.tick} ${b.dx},${b.dy}`).join('  ')}`;
+/** Thrifty only counts flights that are short enough, from launch. */
+const thriftyFuel = (w: Win) => ((w.ticks - w.burns[0]!.tick) / 120 <= THRIFTY_SECONDS ? w.fuel : -w.ticks);
 const byFuel = (a: Win, b: Win) => b.fuel - a.fuel;
 
 console.log(`\n${def.id} ${def.name}, fuel ${def.fuel}`);
@@ -59,9 +62,9 @@ if (stored && !args.includes('--fresh')) {
 const all = wins.flat();
 if (all.length === 0) throw new Error('No solution found');
 const thriftiest = wins
-  .flatMap((list) => list.sort(byFuel).slice(0, 6))
-  .map((w) => improve(level, w, false, (x) => x.fuel, 1500, maxTicks))
-  .sort(byFuel)[0]!;
+  .flatMap((list) => list.sort((a, b) => thriftyFuel(b) - thriftyFuel(a)).slice(0, 6))
+  .map((w) => improve(level, w, false, thriftyFuel, 1500, maxTicks))
+  .sort((a, b) => thriftyFuel(b) - thriftyFuel(a))[0]!;
 console.log(`  thriftiest: ${show(thriftiest)}`);
 
 // The Delivered solution: the fewest burns that forgive small errors.

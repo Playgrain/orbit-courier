@@ -1,3 +1,4 @@
+import { THRIFTY_SECONDS, TICKS_PER_SECOND } from '../config.ts';
 import type { Flight } from '../flight.ts';
 import { STAMPS } from '../sim/stamps.ts';
 import type { StampName } from '../sim/types.ts';
@@ -62,7 +63,7 @@ export class ResultsScreen {
     this.stamps.replaceChildren(
       ...STAMPS.map((s) => {
         const item = element('li', r.earned.includes(s) ? 'earned' : '');
-        const goal = s === 'thrifty' ? `keep ${level.def.thrifty} fuel` : s === 'scenic' ? 'find the postcard' : 'deliver everything';
+        const goal = s === 'thrifty' ? `keep ${level.def.thrifty} fuel within ${THRIFTY_SECONDS} s` : s === 'scenic' ? 'find the postcard' : 'deliver everything';
         const status = r.fresh.includes(s) ? 'new!' : r.all.includes(s) ? 'earned' : goal;
         const mark = stamp(s, r.all.includes(s));
         if (r.fresh.includes(s)) mark.classList.add('fresh');
@@ -71,7 +72,7 @@ export class ResultsScreen {
       }),
     );
     const count = burns.length === 1 ? '1 burn' : `${burns.length} burns`;
-    this.facts.textContent = `${Math.floor(state.fuel)} fuel left (best ${Math.floor(r.bestFuel)}), ${count}`;
+    this.facts.textContent = `${Math.floor(state.fuel)} fuel left (best ${Math.floor(r.bestFuel)}), ${count}, ${((state.tick - state.launchTick) / TICKS_PER_SECOND).toFixed(1)} s`;
     this.nextButton.hidden = !r.hasNext;
     (r.hasNext ? this.nextButton : this.replayButton).focus();
   }

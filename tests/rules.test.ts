@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TICKS_PER_SECOND } from '../src/config.ts';
 import { Flight } from '../src/flight.ts';
 import { burnCost, legalBurn } from '../src/sim/burn.ts';
 import { predict } from '../src/sim/predict.ts';
@@ -74,6 +75,18 @@ describe('stamps', () => {
     expect(fly({ thrifty: 300 })).toEqual(['delivered', 'thrifty', 'scenic']);
     expect(fly({ thrifty: 301 })).toEqual(['delivered', 'scenic']);
     expect(fly({ thrifty: 301, postcard: { x: 650, y: 600 } })).toEqual(['delivered']);
+  });
+
+  it('give Thrifty only within 30 seconds of launch, however long the ship waited', () => {
+    const level = testLevel({ ...route, thrifty: 1 });
+    const won = (launchTick: number, seconds: number) =>
+      earnedStamps(level.def, { ...initialState(level), status: 'won', launchTick, tick: launchTick + Math.round(seconds * TICKS_PER_SECOND) });
+    expect(won(0, 30)).toContain('thrifty');
+    expect(won(6000, 30)).toContain('thrifty');
+    expect(won(0, 30.01)).toEqual(['delivered']);
+    // A real slow flight still delivers.
+    const slow = replay(level, [{ tick: 600, dx: 10, dy: 0 }], 6000);
+    expect(earnedStamps(level.def, slow)).not.toContain('thrifty');
   });
 
   it('are not earned without delivering', () => {
