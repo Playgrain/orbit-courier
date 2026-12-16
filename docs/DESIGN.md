@@ -259,7 +259,7 @@ All art is drawn with code. Use no image files except the Playgrain icon, and no
 
 ## 10. Screens
 
-- **Title:** the rocket orbits the game's name. "Play" continues at the next unsolved level. Also show "Levels" and "Settings". Show the Playgrain icon with "A Playgrain game" in a corner. No separate splash screen.
+- **Title:** the rocket orbits the game's name. "Play" continues at the next unsolved level. Also show "Levels" and "Settings". Show the Playgrain icon and "Playgrain" just above the game name. No separate splash screen.
 - **Level select:** one page per chapter, styled as a route map, showing the stamps earned per level.
 - **In game:** level name, fuel bar with its number, packages remaining, and the control buttons. Keep the playfield clear.
 - **Results:** stamps earned, fuel left and best, number of burns, the flight picture, and "Next", "Replay" and "Levels".

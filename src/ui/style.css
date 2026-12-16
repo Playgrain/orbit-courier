@@ -419,16 +419,18 @@ button:disabled {
 .title-buttons .primary {
   padding: 0 44px;
 }
+.title-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
 .maker {
-  position: absolute;
-  right: max(18px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 4px 12px 4px 4px;
-  border-radius: 12px;
-  background: var(--deep);
+  margin: 0;
+  font-size: 18px;
   font-weight: 700;
 }
 .maker img {

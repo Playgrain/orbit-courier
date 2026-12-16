@@ -28,7 +28,7 @@ const STOPS = [
 /** Every screen except the level itself. Only the top one of the stack is shown. */
 export class Screens {
   /** The rocket on the title screen flies around this. */
-  readonly title = element('h1', 'title-name', 'Orbit Courier');
+  readonly title = element('div', 'title-lockup');
   private readonly panels: Record<ScreenName, HTMLElement>;
   private readonly results: ResultsScreen;
   private readonly actions: ScreenActions;
@@ -99,8 +99,9 @@ export class Screens {
     const icon = element('img');
     icon.src = './icon.svg';
     icon.alt = '';
-    maker.append(icon, 'A Playgrain game');
-    panel.append(this.title, row, maker);
+    maker.append(icon, 'Playgrain');
+    this.title.replaceChildren(maker, element('h1', 'title-name', 'Orbit Courier'));
+    panel.append(this.title, row);
     return panel;
   }
 
