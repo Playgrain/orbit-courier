@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 1,
   name: 'Threading',
   slip: '"Our planets are neighbors. We share a hedge, a cat and a very small gap." - Wilhelmina',
+  hint: 'Aim for the gap. Between the two planets, their pulls cancel out.',
   fuel: 130,
   station: { x: 340, y: 560 },
   bodies: [

@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 4,
   name: 'Heat Wave',
   slip: '"It is forty degrees, the mail is late and everyone wants dessert. Good luck." - Dispatch',
+  hint: 'Let the first planet bend you up to the fuel can. With a full tank, ride around the star.',
   fuel: 58,
   station: { x: 242, y: 622 },
   bodies: [

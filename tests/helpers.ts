@@ -11,6 +11,7 @@ export function testLevel(changes: Partial<LevelDef> = {}): Level {
     chapter: 1,
     name: 'Test',
     slip: '',
+    hint: '',
     fuel: 400,
     station: { x: 200, y: 450 },
     bodies: [],

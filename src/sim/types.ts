@@ -96,6 +96,8 @@ export interface LevelDef {
   chapter: number;
   name: string;
   slip: string;
+  /** The idea of the level in words, offered after several failed flights. */
+  hint: string;
   fuel: number;
   /** Most burns allowed, for the rare level that limits them. */
   maxBurns?: number;

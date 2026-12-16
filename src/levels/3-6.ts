@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 3,
   name: 'Mixed Load',
   slip: '"One parcel is a hurry. The other is a vase." - Dispatch',
+  hint: 'Deliver the vase first, slowly. Then one strong burn reaches the middle of the cloud.',
   fuel: 230,
   station: { x: 175, y: 477 },
   bodies: [

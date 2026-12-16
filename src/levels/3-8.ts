@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 3,
   name: 'Grandma\'s China',
   slip: '"Twelve plates left the house. Twelve plates will arrive. Twelve." - Grandma',
+  hint: 'One plate at a time, with a small burn after each. The last planet turns you around for free.',
   fuel: 230,
   station: { x: 188, y: 637 },
   bodies: [

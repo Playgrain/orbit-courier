@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 4,
   name: 'Sundive',
   slip: '"Express means express. My rival is already unwrapping hers." - Countess Valeska',
+  hint: 'Dive past the star. Its pull gives you more speed than your tank can.',
   fuel: 140,
   station: { x: 310, y: 360 },
   bodies: [

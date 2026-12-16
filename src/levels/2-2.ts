@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 2,
   name: 'Wait for It',
   slip: '"I am never home on time. Neither is my planet." - Anselm',
+  hint: 'Stay docked for a few seconds. The big planet has to be near the mailbox when you get there.',
   fuel: 140,
   station: { x: 183, y: 301 },
   bodies: [

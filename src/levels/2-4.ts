@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 2,
   name: 'Brakes',
   slip: '"Please slow down near my house. The children are collecting meteorites." - Ottoline',
+  hint: 'Meet the moving planet head-on. It takes speed from you, and the giant can hold you.',
   fuel: 85,
   station: { x: 256, y: 539 },
   bodies: [

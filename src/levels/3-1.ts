@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 3,
   name: 'Gently Now',
   slip: '"It is a snow globe. If it snows when I open it, I will know." - Mirabel',
+  hint: 'A slow first burn never has to brake.',
   fuel: 170,
   station: { x: 220, y: 330 },
   bodies: [

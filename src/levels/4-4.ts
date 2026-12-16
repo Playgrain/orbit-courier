@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 4,
   name: 'Gas Station',
   slip: '"Best fuel for light years. Also the only fuel." - Roadside sign',
+  hint: 'Fetch the fuel first. The planet then carries you on to the package.',
   fuel: 56,
   station: { x: 234, y: 648 },
   bodies: [

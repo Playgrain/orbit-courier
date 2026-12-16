@@ -25,6 +25,8 @@ export class Flight {
   trail: TrailPoint[] = [];
   /** Trails of the last few attempts, oldest first. */
   attempts: TrailPoint[][] = [];
+  /** Flights given up or failed so far. */
+  failures = 0;
 
   private visits: Visits;
   private saves: { state: SimState; trailLength: number; visits: Visits }[] = [];
@@ -130,6 +132,7 @@ export class Flight {
   }
 
   private keepAttempt(): void {
+    if (this.flew && this.state.status !== 'won') this.failures += 1;
     if (this.flew && this.trail.length > 1) {
       this.attempts.push([...this.trail]);
       if (this.attempts.length > KEPT_ATTEMPTS) this.attempts.shift();

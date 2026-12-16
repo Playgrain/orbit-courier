@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 4,
   name: 'Two Scoops',
   slip: '"Vanilla. And if it arrives as a drink, I will know who to blame." - Little Otto',
+  hint: 'The short way over the star is hot, so be quick. Speed keeps the ice cream cold.',
   fuel: 150,
   station: { x: 290, y: 268 },
   bodies: [

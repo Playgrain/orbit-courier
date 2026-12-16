@@ -1,5 +1,5 @@
 import type { Sound } from './audio/audio.ts';
-import { FAST_FORWARD, KEY_HOLD_DELAY, KEY_POWER, KEY_TURN, MAX_BURN, MIN_AIM, STUCK_SECONDS, TICKS_PER_SECOND } from './config.ts';
+import { FAST_FORWARD, HINT_AFTER, KEY_HOLD_DELAY, KEY_POWER, KEY_TURN, MAX_BURN, MIN_AIM, STUCK_SECONDS, TICKS_PER_SECOND } from './config.ts';
 import { Flight } from './flight.ts';
 import { Aim } from './input/aim.ts';
 import type { AimKey, InputTarget } from './input/input.ts';
@@ -12,9 +12,9 @@ import type { Assist } from './sim/assist.ts';
 import { positionAt, prepareLevel } from './sim/level.ts';
 import { secondsLeft } from './sim/step.ts';
 import { earnedStamps } from './sim/stamps.ts';
-import type { LevelDef, SimEvent, Tip, Vec } from './sim/types.ts';
+import type { Burn, LevelDef, SimEvent, Tip, Vec } from './sim/types.ts';
 import { emptySave, loadSave, recordWin, storeSave, type Save } from './storage.ts';
-import { Hud, type HudActions, type Message } from './ui/hud.ts';
+import { Hud, type HudActions, type Message, type MessageButton } from './ui/hud.ts';
 
 const RESULTS_DELAY = 0.9; // s between the last stamp and the results
 const KEY_AIM_START = 60; // fuel, when aiming starts with the keyboard
@@ -41,6 +41,10 @@ export class Game implements InputTarget, HudActions {
   private resultsShown = false;
   /** Teaching tips already dealt with in this level. */
   private tipsDone = new Set<Tip>();
+  /** Per level: failed flights in earlier visits, and how many of the three hints were taken. */
+  private help = new Map<string, { failures: number; hints: number }>();
+  /** True while a stored solution flies by itself. */
+  private demo = false;
   private readonly hud: Hud;
   private readonly renderer: Renderer;
   private readonly effects: Effects;
@@ -66,6 +70,7 @@ export class Game implements InputTarget, HudActions {
       this.ticksDue += dt * TICKS_PER_SECOND * (this.fast ? FAST_FORWARD : 1);
       while (this.ticksDue >= 1 && !flight.frozen) {
         this.ticksDue -= 1;
+        this.flyDemo();
         for (const event of flight.tick()) this.onEvent(event);
         this.tickClocks();
       }
@@ -73,7 +78,7 @@ export class Game implements InputTarget, HudActions {
     if (flight.frozen) this.ticksDue = 0;
     this.effects.update(dt);
 
-    if (flight.state.status === 'won' && !this.resultsShown) {
+    if (flight.state.status === 'won' && !this.resultsShown && !this.demo) {
       this.wonFor += dt;
       if (this.wonFor >= RESULTS_DELAY) {
         this.resultsShown = true;
@@ -92,6 +97,7 @@ export class Game implements InputTarget, HudActions {
       blend: this.ticksDue,
       burn,
       fineAim: this.aim?.fine ?? false,
+      hint: this.hintArrow(),
       dt,
       time: this.time,
     });
@@ -180,20 +186,78 @@ export class Game implements InputTarget, HudActions {
   private message(): Message {
     const { flight } = this;
     const { state, level } = flight;
-    if (state.status === 'won' || this.editing) return null;
+    if (this.editing) return null;
+    const stop = { label: 'My turn', run: () => this.restart(), primary: true };
+    if (this.demo) return { text: state.status === 'won' ? 'That is one way to do it.' : 'Watch one way to do it.', buttons: [stop] };
+    if (state.status === 'won') return null;
+    const retry = [
+      { label: 'Rewind', run: () => this.rewind(), primary: true },
+      { label: 'Restart', run: () => this.restart() },
+      ...this.hintButtons(),
+    ];
     if (state.status === 'spoiled') {
       const late = level.def.packages.some((p, i) => p.kind === 'express' && secondsLeft(level, state, i) <= 0);
-      return { text: late ? 'Too late. The customer has gone to bed.' : 'The ice cream is soup now.', retry: true };
+      return { text: late ? 'Too late. The customer has gone to bed.' : 'The ice cream is soup now.', buttons: retry };
     }
-    if (state.status === 'crashed') return { text: 'Mail everywhere. Try that again?', retry: true };
-    if (state.status === 'lost') return { text: 'Too far out. Nobody lives there.', retry: true };
+    if (state.status === 'crashed') return { text: 'Mail everywhere. Try that again?', buttons: retry };
+    if (state.status === 'lost') return { text: 'Too far out. Nobody lives there.', buttons: retry };
     const stuck = state.status === 'flying' && (state.fuel < 1 || state.burns === level.def.maxBurns);
     if (stuck && state.tick - state.progressTick > STUCK_SECONDS * TICKS_PER_SECOND) {
-      return { text: state.fuel < 1 ? 'The tank is empty. Rewind whenever you like.' : 'No burns left. Rewind whenever you like.', retry: true };
+      return { text: state.fuel < 1 ? 'The tank is empty. Rewind whenever you like.' : 'No burns left. Rewind whenever you like.', buttons: retry };
     }
     const tip = level.def.tips.find((t) => !this.tipsDone.has(t));
-    if (state.status === 'docked') return { slip: level.def.slip, text: tip?.text ?? '' };
+    if (state.status === 'docked') {
+      const hints = this.hintsTaken;
+      const wait = Math.round(this.firstBurn.tick / 12) / 10;
+      const when = wait >= 0.3 ? `Wait ${wait} s at the dock, then burn this way.` : 'Start with a burn this way.';
+      const text = hints >= 2 ? `${level.def.hint} ${when}` : hints === 1 ? level.def.hint : (tip?.text ?? '');
+      return { slip: level.def.slip, text, buttons: this.hintButtons() };
+    }
     return tip ? { text: tip.text } : null;
+  }
+
+  // --- Hints ---
+
+  private get hintsTaken(): number {
+    return this.help.get(this.flight.level.def.id)?.hints ?? 0;
+  }
+
+  private get firstBurn(): Burn {
+    return this.flight.level.def.solutions.delivered[0] ?? { tick: 0, dx: 0, dy: 0 };
+  }
+
+  /** First the idea, then the first burn, then a whole flight. Offered quietly after several failures. */
+  private hintButtons(): MessageButton[] {
+    const { flight, hintsTaken } = this;
+    const { id, solutions } = flight.level.def;
+    const failures = (this.help.get(id)?.failures ?? 0) + flight.failures + (flight.ended ? 1 : 0);
+    if (this.trial || solutions.delivered.length === 0 || (failures < HINT_AFTER && hintsTaken === 0)) return [];
+    const label = ['Hint', 'Show the first burn', 'Watch a solution', 'Watch again'][hintsTaken]!;
+    return [{ label, run: () => this.takeHint() }];
+  }
+
+  private takeHint(): void {
+    const { id } = this.flight.level.def;
+    const help = this.help.get(id) ?? { failures: 0, hints: 0 };
+    const hints = Math.min(3, help.hints + 1);
+    this.help.set(id, { ...help, hints });
+    if (this.flight.state.status !== 'docked' || this.flight.state.tick > 0) this.restart();
+    if (hints < 3) return;
+    this.demo = true;
+    this.flight.frozen = false;
+  }
+
+  private hintArrow(): Vec | null {
+    if (this.hintsTaken < 2 || this.demo || this.flight.state.status !== 'docked') return null;
+    return { x: this.firstBurn.dx, y: this.firstBurn.dy };
+  }
+
+  /** Fire the burns of the stored solution at their ticks. */
+  private flyDemo(): void {
+    if (!this.demo) return;
+    const { flight } = this;
+    const next = flight.level.def.solutions.delivered[flight.burns.length];
+    if (next && flight.state.tick === next.tick) this.fire({ x: next.dx, y: next.dy });
   }
 
   private finishTips(until: Tip['until']): void {
@@ -230,7 +294,7 @@ export class Game implements InputTarget, HudActions {
   }
 
   dragStart(): boolean {
-    if (!this.playing || !this.flight.startAim()) return false;
+    if (!this.playing || this.demo || !this.flight.startAim()) return false;
     this.aim = new Aim('pointer');
     this.aimStep = 0;
     this.sound.aimStart();
@@ -256,7 +320,7 @@ export class Game implements InputTarget, HudActions {
     }
     if (this.aim?.source === 'pointer') return;
     if (!this.aim) {
-      if (!this.flight.startAim()) return;
+      if (this.demo || !this.flight.startAim()) return;
       const { status, vx, vy } = this.flight.state;
       const speed = Math.hypot(vx, vy);
       const start =
@@ -305,8 +369,12 @@ export class Game implements InputTarget, HudActions {
       this.cancelAim();
       return;
     }
-    const { flight } = this;
     this.aim = null;
+    this.fire(burn);
+  }
+
+  private fire(burn: Vec): void {
+    const { flight } = this;
     flight.fire(burn);
     this.effects.burn(flight.state, burn);
     this.renderer.burned(burn);
@@ -331,7 +399,8 @@ export class Game implements InputTarget, HudActions {
 
   rewind(): void {
     this.aim = null;
-    this.flight.rewind();
+    if (this.demo) this.flight.restart();
+    else this.flight.rewind();
     this.afterRewind();
   }
 
@@ -342,6 +411,12 @@ export class Game implements InputTarget, HudActions {
   }
 
   private afterRewind(): void {
+    if (this.demo) {
+      // A watched flight is not an attempt of the player.
+      this.demo = false;
+      this.flight.attempts = [];
+      this.flight.failures = 0;
+    }
     this.ticksDue = 0;
     this.wonFor = 0;
     this.resultsShown = false;
@@ -393,6 +468,10 @@ export class Game implements InputTarget, HudActions {
   }
 
   private load(def: LevelDef): void {
+    const old = this.flight.level.def.id;
+    const help = this.help.get(old) ?? { failures: 0, hints: 0 };
+    this.help.set(old, { ...help, failures: help.failures + this.flight.failures });
+    this.demo = false;
     this.flight = new Flight(prepareLevel(def));
     this.aim = null;
     this.tipsDone.clear();

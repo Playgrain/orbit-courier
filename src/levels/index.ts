@@ -31,10 +31,19 @@ import { level as l4x5 } from './4-5.ts';
 import { level as l4x6 } from './4-6.ts';
 import { level as l4x7 } from './4-7.ts';
 import { level as l4x8 } from './4-8.ts';
+import { level as l5x1 } from './5-1.ts';
+import { level as l5x2 } from './5-2.ts';
+import { level as l5x3 } from './5-3.ts';
+import { level as l5x4 } from './5-4.ts';
+import { level as l5x5 } from './5-5.ts';
+import { level as l5x6 } from './5-6.ts';
+import { level as l5x7 } from './5-7.ts';
+import { level as l5x8 } from './5-8.ts';
 
 export const LEVELS: LevelDef[] = [
   l1x1, l1x2, l1x3, l1x4, l1x5, l1x6, l1x7, l1x8,
   l2x1, l2x2, l2x3, l2x4, l2x5, l2x6, l2x7, l2x8,
   l3x1, l3x2, l3x3, l3x4, l3x5, l3x6, l3x7, l3x8,
   l4x1, l4x2, l4x3, l4x4, l4x5, l4x6, l4x7, l4x8,
+  l5x1, l5x2, l5x3, l5x4, l5x5, l5x6, l5x7, l5x8,
 ];

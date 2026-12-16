@@ -11,6 +11,11 @@ import { changedBurn, moves, MUST, MUST_MOVING, tryFlight } from '../tools/solve
 
 const MAX_TICKS = 120 * 60;
 
+it('has 8 levels in each of the 5 chapters, in order', () => {
+  const ids = [1, 2, 3, 4, 5].flatMap((c) => [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${c}-${n}`));
+  expect(LEVELS.map((l) => l.id)).toEqual(ids);
+});
+
 it('has unique level ids', () => {
   expect(new Set(LEVELS.map((l) => l.id)).size).toBe(LEVELS.length);
 });
@@ -61,6 +66,11 @@ describe('what the levels teach', () => {
     ['3-5', { clouds: [] }],
     ['4-4', { cans: [] }],
     ['4-8', { cans: [] }],
+    ['5-1', { wormholes: [] }],
+    ['5-2', { wormholes: [] }],
+    ['5-4', { wormholes: [] }],
+    ['5-6', { wormholes: [] }],
+    ['5-8', { wormholes: [] }],
   ])('%s is not won by one burn without its helper', (id, change) => {
     const def = LEVELS.find((l) => l.id === id)!;
     const level = prepareLevel({ ...def, ...change });

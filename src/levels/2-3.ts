@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 2,
   name: 'Free Ride',
   slip: '"Why is the post office at the bottom of this well? Excellent view." - The architect',
+  hint: 'Leave at once, with almost everything you have, and chase the moving planet.',
   fuel: 120,
   station: { x: 348, y: 322 },
   bodies: [

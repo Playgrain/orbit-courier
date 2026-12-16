@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 2,
   name: 'Double Assist',
   slip: '"Two elevators, no stairs, no refunds." - Building management',
+  hint: 'Leave at full power. Both moving planets will pull you outward, one after the other.',
   fuel: 115,
   station: { x: 723, y: 553 },
   bodies: [

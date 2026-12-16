@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 1,
   name: 'Two for One',
   slip: '"One parcel for me, one for my neighbor. We are not speaking, so please be discreet." - Philippa',
+  hint: 'One curve touches both mailboxes. Keep the strength and change only the angle.',
   fuel: 200,
   station: { x: 220, y: 300 },
   bodies: [

@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 2,
   name: 'Grand Tour',
   slip: '"One letter for every planet. Please mention the weather, they love that." - The astronomy club',
+  hint: 'All three packages lie on one line. A single strong burn along it starts the whole tour.',
   fuel: 190,
   station: { x: 169, y: 413 },
   bodies: [

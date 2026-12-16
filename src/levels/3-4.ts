@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 3,
   name: 'Matching Pace',
   slip: '"I only accept parcels while jogging." - Coach Balthazar',
+  hint: 'Fly along the circle of the mailbox, in the same direction. Then you meet it gently.',
   fuel: 260,
   station: { x: 240, y: 680 },
   bodies: [

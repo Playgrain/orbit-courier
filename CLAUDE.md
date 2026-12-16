@@ -4,7 +4,7 @@ Browser physics puzzle by Playgrain. The full brief is `docs/DESIGN.md`. Update 
 
 ## Status
 
-Milestones 1 to 4 (through fragile mail, clouds, asteroids, stars, express, ice cream, fuel cans and Chapters 3 and 4) are built. The user asked on 2026-12-16 to build milestones 4 to 7 without stopping, with a commit and push after each.
+Milestones 1 to 5 are built: all rules, all 40 levels and hints. Milestones 6 (polish) and 7 (release) are next. The user asked on 2026-12-16 to build milestones 4 to 7 without stopping, with a commit and push after each.
 
 ## Commands
 

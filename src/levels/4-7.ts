@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 4,
   name: 'Melting Point',
   slip: '"Three scoops, one sun, no excuses." - The ice cream parlor',
+  hint: 'Fall toward the star, collect the ice cream, then burn hard to get around.',
   fuel: 170,
   station: { x: 283, y: 209 },
   bodies: [

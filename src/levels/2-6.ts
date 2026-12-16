@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 2,
   name: 'Changing Lanes',
   slip: '"Moved to the fast lane. Forward everything. Bring snacks." - Tiberius',
+  hint: 'Wait for the outer planet, then use its pull to turn toward the inner one.',
   fuel: 200,
   station: { x: 225, y: 130 },
   bodies: [

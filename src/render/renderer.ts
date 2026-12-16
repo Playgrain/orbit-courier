@@ -31,6 +31,8 @@ export interface Frame {
   /** The rounded burn being aimed. */
   burn: Vec | null;
   fineAim: boolean;
+  /** Direction of the first burn, shown as a hint at the dock. */
+  hint: Vec | null;
   /** Seconds since the last frame, and since the page opened. */
   dt: number;
   time: number;
@@ -107,7 +109,12 @@ export class Renderer {
     const prediction = flight.ended ? null : predict(level, state, seconds * TICKS_PER_SECOND, frame.burn);
     if (prediction) this.drawGhosts(level, prediction, state.tick);
 
-    drawStation(ctx, blended(level.station));
+    const dock = blended(level.station);
+    drawStation(ctx, dock);
+    // How long the ship has waited, so a good moment can be found again.
+    if (state.status === 'docked' && state.tick > 0) {
+      drawLabel(ctx, `${(state.tick / TICKS_PER_SECOND).toFixed(1)} s`, dock.x, dock.y + 58, 17, COLORS.cream);
+    }
     level.mailboxes.forEach((path, i) => {
       const states = state.packages.filter((_, p) => level.mailboxOf[p] === i);
       const done = states.every((s) => s === 'delivered');
@@ -158,6 +165,7 @@ export class Renderer {
     } else {
       this.shipWasVisible = false;
     }
+    if (frame.hint && !frame.burn) this.drawHint(frame.hint, ship, reduced ? 0 : frame.time);
     if (frame.burn) this.drawAim(frame.burn, ship, frame.fineAim);
     effects.draw(ctx);
   }
@@ -341,6 +349,30 @@ export class Renderer {
       }
     }
     ctx.globalAlpha = 1;
+  }
+
+  /** A dashed arrow that shows where to burn, but not how hard. */
+  private drawHint(burn: Vec, ship: Vec, time: number): void {
+    const { ctx } = this;
+    ctx.save();
+    ctx.translate(ship.x, ship.y);
+    ctx.rotate(Math.atan2(burn.y, burn.x));
+    ctx.strokeStyle = COLORS.mint;
+    ctx.fillStyle = COLORS.mint;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([12, 12]);
+    ctx.lineDashOffset = -time * 24;
+    ctx.beginPath();
+    ctx.moveTo(38, 0);
+    ctx.lineTo(112, 0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(136, 0);
+    ctx.lineTo(118, -11);
+    ctx.lineTo(118, 11);
+    ctx.fill();
+    ctx.restore();
   }
 
   private drawAim(burn: Vec, ship: Vec, fine: boolean): void {

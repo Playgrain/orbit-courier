@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 3,
   name: 'Skipping Stone',
   slip: '"Bounce it off the clouds, dear. Your grandfather always did." - Aunt Odile',
+  hint: 'Swing around the planet and touch the cloud on the far side. It keeps you from flying away.',
   fuel: 110,
   station: { x: 273, y: 301 },
   bodies: [

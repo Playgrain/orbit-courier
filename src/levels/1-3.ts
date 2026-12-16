@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 1,
   name: 'Second Thoughts',
   slip: '"Fragrant cheese. Please do not open. Please do not inhale." - Marguerite',
+  hint: 'One burn cannot do both. Collect the package, freeze time, then burn toward the mailbox.',
   fuel: 300,
   station: { x: 260, y: 700 },
   bodies: [

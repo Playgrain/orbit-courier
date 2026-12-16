@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 4,
   name: 'Last Call',
   slip: '"We both ordered first. Sort it out." - Table four and table nine',
+  hint: 'The mailbox with the shorter clock comes first. The blue planet then turns you toward the other.',
   fuel: 130,
   station: { x: 234, y: 476 },
   bodies: [

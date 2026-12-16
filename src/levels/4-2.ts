@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 4,
   name: 'On the Clock',
   slip: '"Tick tock, darling. The soufflé is already rising." - Chef Amandine',
+  hint: 'Pass below the planet. It whips you around to the mailbox in time.',
   fuel: 140,
   station: { x: 195, y: 301 },
   bodies: [

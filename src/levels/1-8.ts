@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 1,
   name: 'Morning Rush',
   slip: '"Three parcels, three planets, and I promised everyone breakfast delivery." - Your boss',
+  hint: 'Take the planets one at a time. Freeze after the first one and aim again.',
   fuel: 260,
   station: { x: 430, y: 320 },
   bodies: [

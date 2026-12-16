@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 1,
   name: 'Special Delivery',
   slip: '"It is my sister\'s birthday card. Her birthday was in spring, so no rush." - Odette',
+  hint: 'Point the arrow at the package and let go. The mailbox is right behind it.',
   fuel: 200,
   station: { x: 280, y: 570 },
   bodies: [

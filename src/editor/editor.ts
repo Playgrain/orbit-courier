@@ -325,6 +325,7 @@ export function startEditor(game: Game, view: View): void {
       button('Move panel to the other side', () => panel.classList.toggle('left')),
       input('Name', draft.name, (v) => (draft.name = v)),
       input('Order slip', draft.slip, (v) => (draft.slip = v)),
+      input('Hint', draft.hint, (v) => (draft.hint = v)),
       input('Fuel', draft.fuel, (v) => (draft.fuel = Number(v)), 'number'),
       input('Thrifty target', draft.thrifty, (v) => (draft.thrifty = Number(v)), 'number'),
       title('Selected'),

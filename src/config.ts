@@ -48,6 +48,8 @@ export const STUCK_SECONDS = 10; // s without progress and fuel before suggestin
 
 export const ASSIST_SHOWN = 8; // u/s a moving planet must add or take before a label shows it
 
+export const HINT_AFTER = 5; // failed flights on a level before a hint is offered
+
 // --- Path prediction ---
 export const PREDICT_SECONDS_CH1 = 4; // s, in Chapter 1
 export const PREDICT_SECONDS = 2.5; // s, in later chapters

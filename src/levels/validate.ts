@@ -17,6 +17,7 @@ export function validateLevel(def: LevelDef): string[] {
   check(Number.isInteger(def.version) && def.version >= 1, 'version must be a whole number from 1');
   check(def.name.trim() !== '', 'name is empty');
   check(def.slip.trim() !== '', 'order slip is empty');
+  check(def.hint.trim() !== '', 'hint is empty');
   check(def.fuel >= 50 && def.fuel <= 600, 'fuel should be 50 to 600');
   check(def.maxBurns === undefined || (Number.isInteger(def.maxBurns) && def.maxBurns >= 1), 'maxBurns must be a whole number from 1');
   const cans = def.cans ?? [];

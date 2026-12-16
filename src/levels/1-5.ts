@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 1,
   name: 'U-Turn',
   slip: '"I moved out, then I moved back. Long story. Bring my slippers." - Casimir',
+  hint: 'Fly past the planet and let it pull you around. The closer you pass, the sharper the turn.',
   fuel: 160,
   station: { x: 260, y: 200 },
   bodies: [

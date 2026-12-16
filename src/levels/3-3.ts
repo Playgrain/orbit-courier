@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 3,
   name: 'Too Much Air',
   slip: '"The fog is lovely this time of year. All of it. Every day." - Lighthouse keeper',
+  hint: 'Clouds eat speed. Let the planet bend you into the fog, and arrive fast.',
   fuel: 170,
   station: { x: 280, y: 533 },
   bodies: [

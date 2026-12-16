@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 3,
   name: 'Air Brake',
   slip: '"We installed a cloud. The neighbors were braking very loudly." - Village council',
+  hint: 'Go through the cloud just before the mailbox. It does the braking.',
   fuel: 110,
   station: { x: 180, y: 250 },
   bodies: [

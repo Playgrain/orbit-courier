@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 2,
   name: 'Moving Target',
   slip: '"My mailbox goes around a lot. It likes the exercise." - Henrike',
+  hint: 'Aim for the place where the mailbox will be, not where it is.',
   fuel: 180,
   station: { x: 240, y: 520 },
   bodies: [

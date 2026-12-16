@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 3,
   name: 'Asteroid Alley',
   slip: '"Mind the rocks. They were here first and they know it." - Geology department',
+  hint: 'Wait at the dock for a gap in the rocks, fly straight through, and brake at the end.',
   fuel: 150,
   station: { x: 180, y: 450 },
   bodies: [

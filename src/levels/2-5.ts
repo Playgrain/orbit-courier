@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 2,
   name: 'Moonlighting',
   slip: '"By day I am a moon. By night I give people a lift." - The moon',
+  hint: 'Let the moon go around first. Leave when it can pull you along.',
   fuel: 105,
   station: { x: 503, y: 586 },
   bodies: [

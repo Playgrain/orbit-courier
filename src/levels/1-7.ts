@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 1,
   name: 'Parking Orbit',
   slip: '"We are four brothers and we each ordered the same hat." - The Brothers Pim',
+  hint: 'Collect everything on the way in. Then brake a little beside the planet, and you will circle it.',
   fuel: 240,
   station: { x: 240, y: 330 },
   bodies: [

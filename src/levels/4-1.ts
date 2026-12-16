@@ -6,6 +6,7 @@ export const level: LevelDef = {
   chapter: 4,
   name: 'Sunscreen',
   slip: '"Deliver to the sunny side. I am tanning competitively." - Florentine',
+  hint: 'Aim well above the star. It pulls you down on the far side.',
   fuel: 130,
   station: { x: 310, y: 676 },
   bodies: [

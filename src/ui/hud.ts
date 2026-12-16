@@ -49,7 +49,13 @@ export interface HudActions {
 }
 
 /** What the message at the bottom of the screen says. */
-export type Message = { slip?: string; text: string; retry?: boolean } | null;
+export type Message = { slip?: string; text: string; buttons?: MessageButton[] } | null;
+
+export interface MessageButton {
+  label: string;
+  run: () => void;
+  primary?: boolean;
+}
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -226,12 +232,7 @@ export class Hud {
     if (message.slip) this.message.append(element('p', 'slip', message.slip));
     const row = element('div', 'row');
     row.append(element('p', '', message.text));
-    if (message.retry) {
-      row.append(
-        this.button('Rewind', () => this.actions.rewind(), 'primary'),
-        this.button('Restart', () => this.actions.restart()),
-      );
-    }
+    row.append(...(message.buttons ?? []).map((b) => this.button(b.label, b.run, b.primary ? 'primary' : '')));
     this.message.append(row);
   }
 
