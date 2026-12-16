@@ -101,7 +101,9 @@ export class Screens {
     icon.alt = '';
     maker.append(icon, 'Playgrain');
     this.title.replaceChildren(maker, element('h1', 'title-name', 'Orbit Courier'));
-    panel.append(this.title, row);
+    // The Playgrain homepage is one folder up.
+    const home = buttons.text('Back to Playgrain', () => location.assign('../'), 'home');
+    panel.append(this.title, row, home);
     return panel;
   }
 

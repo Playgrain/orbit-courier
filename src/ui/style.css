@@ -419,6 +419,17 @@ button:disabled {
 .title-buttons .primary {
   padding: 0 44px;
 }
+.home {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  background: #ffffff24;
+  color: var(--cream);
+  font-size: 15px;
+}
+.home:hover {
+  background: #ffffff38;
+}
 .title-lockup {
   display: flex;
   flex-direction: column;

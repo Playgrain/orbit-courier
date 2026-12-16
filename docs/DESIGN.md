@@ -259,6 +259,7 @@ All art is drawn with code. Use no image files except the Playgrain icon, and no
 
 ## 10. Screens
 
+- **Back to Playgrain:** a corner button on the title screen leads to the Playgrain homepage. That can be a Home Screen app, which has no browser back button.
 - **Title:** the rocket orbits the game's name. "Play" continues at the next unsolved level. Also show "Levels" and "Settings". Show the Playgrain icon and "Playgrain" just above the game name. No separate splash screen.
 - **Level select:** one page per chapter, styled as a route map, showing the stamps earned per level.
 - **In game:** level name, fuel bar with its number, packages remaining, and the control buttons. Keep the playfield clear.
