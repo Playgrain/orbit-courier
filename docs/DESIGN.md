@@ -265,7 +265,7 @@ All art is drawn with code. Use no image files except the Playgrain icon, and no
 - **In game:** level name, fuel bar with its number, packages remaining, and the control buttons. Keep the playfield clear.
 - **Results:** stamps earned, fuel left and best, number of burns, the flight picture, and "Next", "Replay" and "Levels".
 - **Settings:** music volume, effects volume, drag direction, longer prediction, old trails, reduced motion, high contrast and resetting progress with a confirmation.
-- **Teaching:** short hints inside the first levels that disappear once done. No tutorial pages.
+- **Teaching:** short hints inside the first levels that disappear once done. No tutorial pages. Until 1-1 is first delivered, an introduction names the rocket, parcel and mailbox, demonstrates the drag, draws the whole path, says whether the aim is right, and offers a rewind when a flight will miss. It is shown only once, even after resetting progress.
 - **Hints:** after 5 failed flights on a level, quietly offer a hint. The first hint gives an idea in words, the second shows the direction of the first burn, and the third plays a stored solution. Using hints has no penalty, but watching a solution does not earn stamps.
 
 Save settings, stamps, best results and the best flight for each level in `localStorage`. Include a version number in the saved data. Wrap all access in try/catch, and keep the game fully playable if storage is missing or corrupt.

@@ -1,4 +1,5 @@
 import type { Sound } from './audio/audio.ts';
+import { coach, type Coaching } from './coach.ts';
 import { FAST_FORWARD, FINALE_SPEED, FINALE_TICKS, HINT_AFTER, KEY_HOLD_DELAY, KEY_POWER, KEY_TURN, MAX_BURN, MIN_AIM, STUCK_SECONDS, TICKS_PER_SECOND } from './config.ts';
 import { Flight } from './flight.ts';
 import { Aim } from './input/aim.ts';
@@ -107,13 +108,16 @@ export class Game implements InputTarget, HudActions, ScreenActions {
     this.sound.gravity(status === 'flying' && !flight.frozen ? Math.hypot(ax, ay) : 0);
     this.sound.cloud(status === 'flying' && !flight.frozen && this.inCloud() ? Math.hypot(flight.state.vx, flight.state.vy) / 200 : 0);
     this.hud.update(flight, burn, this.fast);
-    this.hud.setMessage(this.message());
+    const coaching = this.coaching(burn);
+    this.hud.setMessage(this.message(coaching));
     this.renderer.draw({
       flight,
       blend: this.ticksDue,
       burn,
       fineAim: this.aim?.fine ?? false,
       hint: this.hintArrow(),
+      coaching: coaching !== null,
+      demo: coaching?.demo ? { burn: coaching.demo, sign: this.dragSign } : null,
       finale: this.finale || (flight.state.status === 'won' && this.wonFor < RESULTS_DELAY - 0.35),
       dt,
       time: this.time,
@@ -151,6 +155,7 @@ export class Game implements InputTarget, HudActions, ScreenActions {
     const { def } = flight.level;
     const earned = earnedStamps(def, flight.state);
     const save = this.trial ? emptySave() : this.save;
+    if (!this.trial) save.taught = true;
     const fresh = recordWin(save, def, flight.state, flight.burns, earned);
     if (!this.trial) storeSave(save);
     this.screens.showResults({
@@ -209,7 +214,13 @@ export class Game implements InputTarget, HudActions, ScreenActions {
     }
   }
 
-  private message(): Message {
+  /** The one-time introduction, on the first level until it is delivered. */
+  private coaching(burn: Vec | null): Coaching | null {
+    if (this.save.taught || this.levelIndex !== 0 || this.trial || this.editing || this.demo || this.hintsTaken > 0) return null;
+    return coach(this.flight, burn);
+  }
+
+  private message(coaching: Coaching | null): Message {
     const { flight } = this;
     const { state, level } = flight;
     if (this.editing) return null;
@@ -230,6 +241,10 @@ export class Game implements InputTarget, HudActions, ScreenActions {
     const stuck = state.status === 'flying' && (state.fuel < 1 || state.burns === level.def.maxBurns);
     if (stuck && state.tick - state.progressTick > STUCK_SECONDS * TICKS_PER_SECOND) {
       return { text: state.fuel < 1 ? 'The tank is empty. Rewind whenever you like.' : 'No burns left. Rewind whenever you like.', buttons: retry };
+    }
+    if (coaching) {
+      const buttons = coaching.rewind ? [{ label: 'Rewind', run: () => this.rewind(), primary: true }] : this.hintButtons();
+      return { text: coaching.text, buttons };
     }
     const tip = level.def.tips.find((t) => !this.tipsDone.has(t));
     if (state.status === 'docked') {
@@ -293,8 +308,13 @@ export class Game implements InputTarget, HudActions, ScreenActions {
   /** The rounded burn the current aim would fire, or null. */
   private aimedBurn(): Vec | null {
     if (!this.aim || this.aim.cancels) return null;
-    const sign = this.save.settings.slingshot && this.aim.source === 'pointer' ? -1 : 1;
+    const sign = this.aim.source === 'pointer' ? this.dragSign : 1;
     return legalBurn(this.aim.x * sign, this.aim.y * sign, this.flight.state.fuel);
+  }
+
+  /** -1 when the player pulls back like a slingshot. */
+  private get dragSign(): number {
+    return this.save.settings.slingshot ? -1 : 1;
   }
 
   /** Quiet clicks while the strength changes. */

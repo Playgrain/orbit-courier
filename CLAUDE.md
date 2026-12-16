@@ -33,6 +33,7 @@ Tools run directly in Node, so imports need the `.ts` extension and only erasabl
 - `src/editor/`: level editor, loaded only in development.
 - `tools/solver.ts`: beam search and local improvement over burns, in two steps: find wins, then make them cheaper or steadier.
 - `src/flight.ts`: one level being played: freeze, burn log, rewind saves, trails. No browser features.
+- `src/coach.ts`: the one-time introduction on 1-1. Says what helps in the current situation; `renderer.ts` draws the names and the drag demonstration. `save.taught` ends it. To see it again, remove `orbit-courier` from localStorage.
 - `src/game.ts`: connects the flight to input, drawing, sound and menus. Owns the fixed-step loop.
 - `src/render/`, `src/audio/`, `src/input/`, `src/ui/`: canvas, Web Audio, pointer and keys, HTML over the canvas. `ui/screens.ts` holds title, menu, route map and settings as a stack in `Game`; `audio/music.ts` is the generative music.
 

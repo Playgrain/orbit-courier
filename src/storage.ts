@@ -27,6 +27,8 @@ export interface Settings {
 export interface Save {
   version: number;
   settings: Settings;
+  /** The introduction on the first delivery is done. It never comes back, not even after erasing progress. */
+  taught: boolean;
   levels: Record<string, LevelSave>;
 }
 
@@ -35,7 +37,7 @@ function defaults(): Settings {
 }
 
 export function emptySave(): Save {
-  return { version: VERSION, settings: defaults(), levels: {} };
+  return { version: VERSION, settings: defaults(), taught: false, levels: {} };
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -58,6 +60,8 @@ export function parseSave(text: string | null): Save {
       if (level) save.levels[id] = level;
     }
   }
+  // Saves from before the introduction existed: who has delivered something knows how.
+  save.taught = data.taught === true || Object.keys(save.levels).length > 0;
   return save;
 }
 

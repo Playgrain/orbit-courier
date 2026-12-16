@@ -1,4 +1,4 @@
-import { COLORS, FINALE_ZOOM, FRAGILE_SPEED, MAILBOX_RADIUS, PREDICT_LONGER, PREDICT_SECONDS, PREDICT_SECONDS_CH1, TICKS_PER_SECOND } from '../config.ts';
+import { COACH_SECONDS, COLORS, DRAG_PER_FUEL, FINALE_ZOOM, FRAGILE_SPEED, MAILBOX_RADIUS, PREDICT_LONGER, PREDICT_SECONDS, PREDICT_SECONDS_CH1, TICKS_PER_SECOND } from '../config.ts';
 import type { Flight, TrailPoint } from '../flight.ts';
 import { burnCost } from '../sim/burn.ts';
 import { positionAt, type Level } from '../sim/level.ts';
@@ -35,6 +35,10 @@ export interface Frame {
   fineAim: boolean;
   /** Direction of the first burn, shown as a hint at the dock. */
   hint: Vec | null;
+  /** True during the introduction: names things and draws the whole path. */
+  coaching: boolean;
+  /** The drag to demonstrate, and 1 or -1 for dragging toward the burn or away from it. */
+  demo: { burn: Vec; sign: number } | null;
   /** True around the last delivery. */
   finale: boolean;
   /** Seconds since the last frame, and since the page opened. */
@@ -134,7 +138,7 @@ export class Renderer {
       });
     }
 
-    const seconds = (level.def.chapter === 1 ? PREDICT_SECONDS_CH1 : PREDICT_SECONDS) * (this.longer ? PREDICT_LONGER : 1);
+    const seconds = frame.coaching ? COACH_SECONDS : (level.def.chapter === 1 ? PREDICT_SECONDS_CH1 : PREDICT_SECONDS) * (this.longer ? PREDICT_LONGER : 1);
     const prediction = flight.ended ? null : predict(level, state, seconds * TICKS_PER_SECOND, frame.burn);
     if (prediction) this.drawGhosts(level, prediction, state.tick);
 
@@ -194,6 +198,8 @@ export class Renderer {
     } else {
       this.shipWasVisible = false;
     }
+    if (frame.coaching) this.drawNames(level, state, reduced ? 0 : frame.time);
+    if (frame.demo) this.drawDemo(frame.demo.burn, frame.demo.sign, ship, frame.time, reduced);
     if (frame.hint && !frame.burn) this.drawHint(frame.hint, ship, reduced ? 0 : frame.time);
     if (frame.burn) this.drawAim(frame.burn, ship, frame.fineAim);
     effects.draw(ctx);
@@ -402,6 +408,73 @@ export class Renderer {
     ctx.lineTo(118, -11);
     ctx.lineTo(118, 11);
     ctx.fill();
+    ctx.restore();
+  }
+
+  /** Names the things of the first delivery, with a ring around the next goal. */
+  private drawNames(level: Level, state: SimState, time: number): void {
+    const { ctx } = this;
+    const name = (text: string, at: Vec, radius: number, next: boolean) => {
+      drawLabel(ctx, text, at.x, at.y + radius + 22, 20, next ? COLORS.gold : COLORS.cream);
+      if (!next) return;
+      ctx.strokeStyle = COLORS.gold;
+      ctx.lineWidth = 3;
+      circle(ctx, at.x, at.y, radius + 4 + Math.sin(time * 4) * 3);
+      ctx.stroke();
+    };
+    if (state.status === 'docked') name('You', positionAt(level.station, state.tick), 40, false);
+    level.packages.forEach((path, i) => {
+      const waiting = state.packages[i] === 'waiting';
+      if (waiting) name('Parcel', positionAt(path, state.tick), 30, true);
+      if (state.packages[i] !== 'delivered') {
+        name('Mailbox', positionAt(level.mailboxes[level.mailboxOf[i]!]!, state.tick), MAILBOX_RADIUS + 6, !waiting);
+      }
+    });
+  }
+
+  /** A fingertip repeats the drag in empty space while a faint arrow grows from the rocket. */
+  private drawDemo(burn: Vec, sign: number, ship: Vec, time: number, still: boolean): void {
+    const { ctx } = this;
+    const t = still ? 1.6 : time % 3; // s: press, drag until 1.6, hold, let go at 2
+    const drag = Math.max(0, Math.min(1, (t - 0.5) / 1.1));
+    const pulled = drag * drag * (3 - 2 * drag);
+    const released = Math.max(0, t - 2);
+    const alpha = Math.min(1, t / 0.3) * Math.max(0, 1 - released / 0.5);
+    if (alpha <= 0) return;
+    const pull = DRAG_PER_FUEL * pulled * sign;
+    const from = { x: ship.x + 130 - (sign < 0 ? -110 : 0), y: ship.y + 130 };
+    const at = { x: from.x + burn.x * pull, y: from.y + burn.y * pull };
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = alpha * 0.45;
+    ctx.strokeStyle = COLORS.cream;
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(at.x, at.y);
+    ctx.stroke();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = COLORS.cream;
+    circle(ctx, at.x, at.y, 15 + released * 30);
+    ctx.fill();
+    ctx.translate(ship.x, ship.y);
+    ctx.rotate(Math.atan2(burn.y, burn.x));
+    const tip = 34 + Math.hypot(burn.x, burn.y) * pulled;
+    ctx.strokeStyle = ctx.fillStyle = COLORS.gold;
+    ctx.lineWidth = 5;
+    if (pulled > 0.2) {
+      ctx.beginPath();
+      ctx.moveTo(24, 0);
+      ctx.lineTo(tip - 12, 0);
+      ctx.stroke();
+    }
+    if (pulled > 0) {
+      ctx.beginPath();
+      ctx.moveTo(tip, 0);
+      ctx.lineTo(tip - 15, -9);
+      ctx.lineTo(tip - 15, 9);
+      ctx.fill();
+    }
     ctx.restore();
   }
 

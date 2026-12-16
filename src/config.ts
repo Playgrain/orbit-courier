@@ -51,6 +51,8 @@ export const ASSIST_SHOWN = 8; // u/s a moving planet must add or take before a 
 export const THRIFTY_SECONDS = 30; // longest flight that earns Thrifty, counted from launch
 export const HINT_AFTER = 5; // failed flights on a level before a hint is offered
 
+export const COACH_SECONDS = 20; // s the introduction looks ahead, and how far its dots reach
+
 // --- Path prediction ---
 export const PREDICT_SECONDS_CH1 = 4; // s, in Chapter 1
 export const PREDICT_SECONDS = 2.5; // s, in later chapters
