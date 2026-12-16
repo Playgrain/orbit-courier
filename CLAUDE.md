@@ -11,6 +11,7 @@ All 7 milestones are built. Publishing (the manual Pages workflow) waits for the
 - `npm run dev`: dev server. In development `window.game` is the running `Game`, for automated play tests.
 - `npm run check`: type check, linter, tests and production build. Must pass before every commit.
 - `npm run solve -- 1-5`: checks a level's data and searches for wins by number of burns, the thriftiest, steadiest and scenic flights. Add `--write` to save the target and the three solutions in the level file. The file notes the options last used. `--postcard` also picks a postcard place, and `--without <body>` shows whether a level needs that body.
+- `npm run report`: compares the difficulty of all levels side by side. Takes about a minute.
 
 Tools run directly in Node, so imports need the `.ts` extension and only erasable TypeScript syntax is allowed.
 
